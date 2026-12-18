@@ -1,3 +1,27 @@
+# 个人 AI 助理 · 用自己的资料把一件事做完
+
+把散在电脑里的记录整理成能查来源的 Obsidian 笔记。先做出一份成果，下次换个对话，还能找回你改过的地方。
+
+**第一次用电脑里的 AI？** 先安装并登录能读写本机文件的桌面 AI，例如 [ChatGPT 桌面端](https://chatgpt.com/download/)。选择能处理本地文件的模式。如果只能在网页聊天，先让它帮你找本地工作入口。[Obsidian](https://obsidian.md/download) 可以稍后安装。
+
+**把下面这段发给 AI**
+
+> 请按 https://github.com/777cjk/obsidian-ai-project-management 的 FIRST_RUN.md 帮我在这台电脑建立个人助理。检查环境后替我操作，我不熟悉命令行。先做一件我最近要做的事。列出要读的文件夹和范围，等我同意后整理，把资料归纳成有出处的笔记，建好 Obsidian 库并帮我打开，做出第一份可用的成果，再教我怎样在新对话继续。保留原件，不要替我发布或付费。
+
+**怎么知道接好了？** 打开「我的助理 → 我的知识库 → 从这里开始」。让助理改一处事实，再在同一「我的助理」文件夹开新对话，说「继续」加上那件事的名字。看它能否找到改过的成果，说出还有什么没定。如果 AI 打不开 GitHub，可以[下载 ZIP](https://github.com/777cjk/obsidian-ai-project-management/archive/refs/heads/main.zip)，解压后让它直接读 FIRST_RUN.md。
+
+| 你想做的事 | 可以直接说 |
+|---|---|
+| 理清一个项目 | 从两次会议里找出已经敲定的三件事。谁还没答复？起草一封跟进邮件。 |
+| 建自己的知识库 | 从我选的文件夹里按主题整理笔记。观点冲突时把两处原文放在一起，链接回原件。 |
+| 带着经验做下一件事 | 以后给客户的行前通知，末尾单列没确定的事。下一场也按这个标准写。 |
+
+**资料与费用**　 脚本只在本地处理，私库和原件快照留在你的电脑。桌面 AI 可能把交给它的内容传给所用模型，请先选择允许处理的材料。脚本不需要 API 密钥。模型、账号或第三方服务的费用由你使用的工具决定。自动批量整理需要 Python 3.10+，没有时可先用文件工具完成一件事。支持 UTF-8 文本及 DOCX、XLSX、PPTX 的可提取文字。PDF、图片和影音正文需另行解析。
+
+[AI 操作指南](FIRST_RUN.md) · [虚构约拍示例](examples/README.md) · [部署与回退](DEPLOYMENT.md) · [版本记录](RELEASE.md)
+
+---
+
 # Obsidian AI Project Management
 
 A portable Agent Skill for using an Obsidian vault as the canonical project context for AI work.
@@ -33,14 +57,14 @@ The package is designed to work with Codex, Claude Code, and other agents that s
 - privacy and host-adaptation guidance;
 - source attribution for Spec Kit, OpenSpec, Superpowers, and Agent Skills.
 
-## Install From GitHub
+## Optional developer installation from GitHub
 
 Requirements: Git and Python 3.10 or newer. The package uses only the Python
 standard library; the version requirement is for validation and the local
 knowledge-loop runner.
 
 ```bash
-git clone --branch v0.5.0 https://github.com/777cjk/obsidian-ai-project-management.git
+git clone --branch main https://github.com/777cjk/obsidian-ai-project-management.git
 cd obsidian-ai-project-management
 python3 --version
 scripts/verify.sh

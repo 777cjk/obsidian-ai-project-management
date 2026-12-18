@@ -38,3 +38,20 @@ jobs:
 
       - name: Verify package and Agent Skill format
         run: scripts/verify.sh
+
+  friend-workflow:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Exercise a private workspace across independent processes
+        run: python -m unittest discover -s tests -p test_friend_workflow.py -v

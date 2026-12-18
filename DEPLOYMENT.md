@@ -1,5 +1,9 @@
 # Local Deployment
 
+For the private workspace follow [FIRST_RUN.md](FIRST_RUN.md). The installer below is optional. Roll back the code with a separate checkout of v0.5.0. Keep the private workspace and its snapshots outside Git. Do not replace the private vault when reverting the code. The original v0.5.0 does not have the new private-workspace commands. Keep its Markdown readable and preserve the embedded tools if you return to the old scanner.
+
+For v0.6.0, use an empty directory outside the source checkout. The embedded .tools copy survives moving the original download. To try an updated copy, back up the whole workspace, verify the new checkout, then run its scripts/assistant.py against a separate copy of the workspace using resume first. A different tool version will not replace the original tools on init. Do not run the older review-profile approval flow against the private .sources directory. That directory is reserved for unreviewed inputs. Keep confirmed background in the vault.
+
 This repository is a portable Agent Skill. Its deployment unit is the skill
 directory itself. Python 3.10 or newer is required to install and validate the
 package and to run the local knowledge loop. No third-party Python packages, a
@@ -7,11 +11,11 @@ database, an API key, or an Obsidian vault are required.
 
 ## Get A Release
 
-To install a published release, clone its tag and install to the host's skill
+To install a published release, clone its main branch and install to the host's skill
 directory:
 
 ```bash
-git clone --branch v0.5.0 https://github.com/777cjk/obsidian-ai-project-management.git
+git clone --branch main https://github.com/777cjk/obsidian-ai-project-management.git
 cd obsidian-ai-project-management
 python3 --version
 scripts/verify.sh

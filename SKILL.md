@@ -1,11 +1,15 @@
 ---
 name: obsidian-ai-project-management
-description: Structure and continue AI projects backed by an Obsidian vault using bounded context, canonical project cards, change packages, verification, and result receipts.
+description: Build a private Obsidian vault from selected personal documents, resume work across chats, reuse confirmed corrections. Structure and continue AI projects backed by an Obsidian vault using bounded context, canonical project cards, change packages, verification, and result receipts.
 ---
 
 # Obsidian AI Project Management
 
 Use this skill when a user wants an AI assistant to manage, continue, review, or improve projects stored in Obsidian. It turns a vault into a lightweight project context system without creating a second project database.
+
+## New private workspace
+
+For personal deployment or “帮我整理电脑资料、建立个人助理”, follow [FIRST_RUN.md](FIRST_RUN.md). Use scripts/assistant.py as the guided entry, which wraps the existing scanner and knowledge loop. Keep existing managed vaults separate. Use only confirmed sources and preserve user edits.
 
 ## Operating Contract
 

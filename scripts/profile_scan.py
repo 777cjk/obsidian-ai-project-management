@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import stat as file_stat
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -164,6 +165,19 @@ def denied_path(path: Path, root: Path) -> tuple[bool, str | None]:
     return False, None
 
 
+def is_link(path: Path) -> bool:
+    """Include Windows junctions on Python versions without Path.is_junction."""
+    if path.is_symlink():
+        return True
+    if os.name == 'nt':
+        try:
+            tag = getattr(path.lstat(), 'st_reparse_tag', 0)
+        except FileNotFoundError:
+            return False
+        return tag == file_stat.IO_REPARSE_TAG_MOUNT_POINT
+    return False
+
+
 def iter_files(root: Path, on_skip: Any | None = None) -> Iterable[tuple[Path, Path]]:
     if root.is_symlink():
         raise ValueError(f"拒绝扫描符号链接根目录：{root}")
@@ -172,30 +186,46 @@ def iter_files(root: Path, on_skip: Any | None = None) -> Iterable[tuple[Path, P
         return
     if not root.is_dir():
         return
-    for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
+    def report_error(exc):
+        if on_skip is not None:
+            on_skip(Path(exc.filename or root), "unreadable_directory")
+
+    for current, directories, filenames in os.walk(root, topdown=True, followlinks=False, onerror=report_error):
+        if ".assistant-home" in filenames or ("SKILL.md" in filenames and "scripts" in directories and
+                                                (Path(current) / "scripts" / "profile_scan.py").is_file()):
+            directories[:] = []
+            if on_skip is not None:
+                on_skip(Path(current), "assistant_workspace")
+            continue
         current_path = Path(current)
         kept: list[str] = []
         for directory in sorted(directories):
             candidate = current_path / directory
-            if candidate.is_symlink() or directory.casefold() in DENY_DIRECTORY_NAMES:
-                if on_skip is not None and directory.casefold() in DENY_DIRECTORY_NAMES:
+            if is_link(candidate):
+                if on_skip is not None:
+                    on_skip(candidate, 'directory_link')
+                continue
+            if directory.casefold() in DENY_DIRECTORY_NAMES:
+                if on_skip is not None:
                     on_skip(candidate, "sensitive_or_cache_directory")
                 continue
             kept.append(directory)
         directories[:] = kept
         for filename in sorted(filenames):
             path = current_path / filename
-            if path.is_symlink() or not path.is_file():
+            if is_link(path) or not path.is_file():
+                if on_skip is not None:
+                    on_skip(path, 'link_or_not_file')
                 continue
             yield path, path.relative_to(root)
 
 
-def discover_roots(home: Path, explicit_sources: list[str]) -> list[dict[str, Any]]:
+def discover_roots(home: Path, explicit_sources: list[str], *, only_sources: bool = False) -> list[dict[str, Any]]:
     roots: list[dict[str, Any]] = []
     seen: set[str] = set()
 
     def add(label: str, value: Path, explicit: bool) -> None:
-        if value.is_symlink():
+        if is_link(value):
             if explicit:
                 raise ValueError(f"拒绝使用符号链接扫描根：{value}")
             return
@@ -206,6 +236,12 @@ def discover_roots(home: Path, explicit_sources: list[str]) -> list[dict[str, An
         resolved = value.resolve(strict=True)
         if not resolved.is_file() and not resolved.is_dir():
             return
+        if any(part.casefold() in DENY_DIRECTORY_NAMES for part in resolved.parts):
+            if explicit:
+                raise ValueError("所选来源位于已排除的敏感目录")
+            return
+        if any((parent / ".assistant-home").exists() for parent in (resolved, *resolved.parents)):
+            raise ValueError("不能把助理工作区当作资料源")
         resolved_stat = resolved.stat()
         key = os.path.normcase(os.fspath(resolved))
         if key in seen:
@@ -223,13 +259,15 @@ def discover_roots(home: Path, explicit_sources: list[str]) -> list[dict[str, An
             }
         )
 
-    for label, names in ROOT_SPECS:
+    for label, names in (() if only_sources else ROOT_SPECS):
         for name in names:
             add(label, home / name, False)
             if roots and roots[-1]["label"] == label:
                 break
     for index, source in enumerate(explicit_sources, start=1):
         selected = loop.lexical_path(source)
+        if is_link(selected):
+            raise ValueError('请使用真实来源，不要选择符号链接或目录联接')
         resolved = loop.resolve_source(selected)
         add(f"自定义{index}", resolved, True)
     return roots
@@ -268,7 +306,7 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
     home = loop.lexical_path(args.home or str(Path.home()))
     if home.is_symlink() or not home.is_dir():
         raise ValueError(f"home 不是普通目录：{home}")
-    roots = discover_roots(home, args.source)
+    roots = discover_roots(home, args.source, only_sources=getattr(args, "only_sources", False))
     if not roots:
         raise ValueError("没有发现可扫描的资料根目录；请使用 --source 指定一个目录或文件")
 
@@ -338,6 +376,16 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
                 }
             )
 
+    # A refresh may select only new/changed files. No old body is read here.
+    known = getattr(args, "known", {})
+    if known:
+        remaining = []
+        for item in eligible:
+            if known.get(item["path"]) == (item["mtime_ns"], item["size_bytes"], item["st_dev"], item["st_ino"]):
+                skipped(Path(item["path"]), "already_indexed")
+            else:
+                remaining.append(item)
+        eligible = remaining
     eligible.sort(key=lambda item: (-int(item["priority"]), item["path"]))
     selected: list[dict[str, Any]] = []
     total_bytes = 0
@@ -628,7 +676,7 @@ def validate_scope_record(plan_data: dict[str, Any], record: dict[str, Any]) -> 
     if not root:
         raise ValueError("scan record 不属于已预览的 root")
     root_path = Path(str(root.get("path")))
-    if root.get("kind") == "directory" and root_path.is_symlink():
+    if root.get("kind") == "directory" and is_link(root_path):
         raise ValueError("扫描根变为符号链接，请重新 plan")
     try:
         root_stat = root_path.stat()
@@ -651,9 +699,9 @@ def validate_scope_record(plan_data: dict[str, Any], record: dict[str, Any]) -> 
     if root.get("kind") == "directory":
         for part in relative.parts:
             current = current / part
-            if current.is_symlink():
+            if is_link(current):
                 raise ValueError("扫描后路径包含符号链接")
-    elif root_path.is_symlink():
+    elif is_link(root_path):
         raise ValueError("扫描根变为符号链接")
     if path.is_symlink() or not path.is_file():
         raise ValueError("文件已不存在或变成符号链接")
@@ -1130,6 +1178,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan_parser.add_argument("--workspace", required=True)
     plan_parser.add_argument("--home")
     plan_parser.add_argument("--source", action="append", default=[], help="额外资料目录或文件，可重复")
+    plan_parser.add_argument("--only-sources", action="store_true", help="仅预览显式给出的资料，不追加默认目录")
     plan_parser.add_argument("--max-files", type=int, default=DEFAULT_MAX_FILES)
     plan_parser.add_argument("--max-total-bytes", type=int, default=DEFAULT_MAX_TOTAL_BYTES)
     plan_parser.add_argument("--max-discovery-files", type=int, default=DEFAULT_MAX_DISCOVERY_FILES)
