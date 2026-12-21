@@ -79,7 +79,7 @@ SECRET_LINE_RE = re.compile(
     r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16})\b)"
 )
 SELF_STATEMENT_RE = re.compile(
-    r"(?i)(?:^|[。！？.!?\n])\s*(?:我(?:是|叫|在|从事|负责|目前|曾经|擅长|来自|居住)|"
+    r"(?i)(?:^|[。！？.!?\n])\s*(?:我(?:是|叫|在|从事|负责|目前|曾经|擅长|来自|居住|希望|习惯|偏好|更喜欢)|"
     r"i\s+(?:am|work|run|live|speciali[sz]e|have)|my\s+(?:work|role|background|project))"
 )
 DATE_RE = re.compile(r"(?<!\d)(20\d{2}(?:[-_/年.]\d{1,2})?(?:[-_/月.]\d{1,2})?)(?!\d)")
@@ -178,7 +178,7 @@ def is_link(path: Path) -> bool:
     return False
 
 
-def iter_files(root: Path, on_skip: Any | None = None) -> Iterable[tuple[Path, Path]]:
+def iter_files(root: Path, on_skip: Any | None = None, on_directory: Any | None = None) -> Iterable[tuple[Path, Path]]:
     if root.is_symlink():
         raise ValueError(f"拒绝扫描符号链接根目录：{root}")
     if root.is_file():
@@ -198,6 +198,8 @@ def iter_files(root: Path, on_skip: Any | None = None) -> Iterable[tuple[Path, P
                 on_skip(Path(current), "assistant_workspace")
             continue
         current_path = Path(current)
+        if on_directory:
+            on_directory(current_path)
         kept: list[str] = []
         for directory in sorted(directories):
             candidate = current_path / directory
@@ -316,6 +318,14 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
     seen_paths: set[str] = set()
     discovered_files = 0
     discovery_exhausted = False
+    directory_stamps = {}
+
+    def remember_directory(path):
+        if getattr(args, "project", None):
+            if len(directory_stamps) >= args.max_discovery_files:
+                raise ValueError("目录数量超过预览上限，请拆分选择")
+            info = path.stat()
+            directory_stamps[str(path)] = [info.st_mtime_ns, info.st_dev, info.st_ino]
 
     def skipped(path: Path, reason: str) -> None:
         skipped_counts[reason] = skipped_counts.get(reason, 0) + 1
@@ -327,7 +337,7 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
             break
         root_path = Path(root["path"])
         loop.reject_source_workspace_overlap(root_path, workspace)
-        for path, relative in iter_files(root_path, on_skip=skipped):
+        for path, relative in iter_files(root_path, on_skip=skipped, on_directory=remember_directory):
             normalized_path = os.path.normcase(os.fspath(path.resolve(strict=False)))
             if normalized_path in seen_paths:
                 skipped(path, "duplicate_nested_root")
@@ -343,6 +353,8 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
                 skipped(path, reason or "privacy_denylist")
                 continue
             supported, parser_name, source_kind = format_kind(path)
+            if getattr(args, "pdf", False) and path.suffix.casefold() == ".pdf":
+                supported, parser_name, source_kind = True, "pypdf", "pdf"
             if not supported:
                 skipped(path, "metadata_only_or_unsupported_format")
                 continue
@@ -420,6 +432,7 @@ def plan(args: argparse.Namespace) -> dict[str, Any]:
         "home": str(home.resolve()),
         "roots": roots,
         "files": selected,
+        "directory_stamps": directory_stamps,
         "scope_confirmed_at": None,
         "limits": {
             "max_files": args.max_files,
@@ -713,7 +726,7 @@ def validate_scope_record(plan_data: dict[str, Any], record: dict[str, Any]) -> 
     if blocked:
         raise ValueError(f"路径命中隐私排除：{reason}")
     supported, _parser_name, _source_kind = format_kind(path)
-    if not supported:
+    if not supported and not (record.get("parser") == "pypdf" and path.suffix.casefold() == ".pdf"):
         raise ValueError("文件格式不在预览的支持范围内")
     stat = path.stat()
     try:
@@ -840,6 +853,9 @@ def collect(args: argparse.Namespace) -> dict[str, Any]:
         try:
             path = validate_scope_record(plan_data, record)
             _raw, text = loop.read_text_file(path)
+            expected = plan_data.get("ingest", {}).get(str(path), {}).get("sha256")
+            if expected and loop.digest_bytes(_raw) != expected:
+                raise ValueError("原件与授权清单不符")
             if SECRET_LINE_RE.search(text):
                 raise ValueError("文件内容命中 credential_or_secret_pattern，已跳过")
             result = loop.ingest(
@@ -849,6 +865,8 @@ def collect(args: argparse.Namespace) -> dict[str, Any]:
                     label=f"profile-scan-{loop.safe_name(str(record['root_label']), 'root')}",
                     exclude=[],
                     strict=True,
+                    pdf=record.get("parser") == "pypdf",
+                    expected_hash=loop.digest_bytes(_raw),
                 )
             )
             entry = annotate_entry(workspace, record, scan_id)

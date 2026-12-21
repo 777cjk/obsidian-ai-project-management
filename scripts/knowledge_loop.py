@@ -235,6 +235,33 @@ def source_files(source: Path, excludes: set[str]) -> Iterable[tuple[Path, Path,
         yield path, relative, root
 
 
+def pdf_text(raw: bytes) -> str:
+    """Opt-in local extraction. A missing page must never look like full coverage."""
+    try:
+        from pypdf import PdfReader
+    except ImportError as exc:
+        raise ValueError("PDF 未读：当前解释器缺少可选的 pypdf") from exc
+    try:
+        reader = PdfReader(io.BytesIO(raw))
+        if reader.is_encrypted or not 0 < len(reader.pages) <= 150:
+            raise ValueError("PDF 已加密、无页面或超过 150 页")
+        lines = []
+        size = 0
+        for page_num, page in enumerate(reader.pages, 1):
+            text = (page.extract_text() or "").strip()
+            if not text:
+                raise ValueError(f"PDF 第 {page_num} 页没有可提取文字，可能需要 OCR。整份暂不引用")
+            size += len(text)
+            if size > 1_000_000:
+                raise ValueError("PDF 正文超过 100 万字符，请先拆分")
+            lines.append(f"〔PDF 第 {page_num} 页〕\n{text}")
+        return "\n".join(lines)
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("PDF 解析失败，请核对原件") from exc
+
+
 def read_text_file(path: Path) -> tuple[bytes, str]:
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"source 不是普通文件：{path}")
@@ -242,6 +269,8 @@ def read_text_file(path: Path) -> tuple[bytes, str]:
     if size > MAX_FILE_BYTES:
         raise ValueError(f"文件超过 {MAX_FILE_BYTES} bytes：{path}")
     raw = path.read_bytes()
+    if path.suffix.lower() == ".pdf":
+        return raw, pdf_text(raw)
     if path.suffix.lower() in {".docx", ".pptx", ".xlsx"}:
         return raw, office_document_text(raw, path.suffix.lower())
     try:
@@ -380,7 +409,7 @@ def candidate_markdown(entry: dict[str, Any], text: str) -> str:
     )
 
 
-def knowledge_markdown(entry: dict[str, Any], text: str, summary: str | None) -> str:
+def knowledge_markdown(entry: dict[str, Any], text: str, summary: str | None, *, v043: bool = False) -> str:
     reviewed_at = entry["reviewed_at"]
     summary_text = summary.strip() if summary and summary.strip() else "已人工确认来源摘录；未添加超出原文的推断。"
     return "\n".join(
@@ -393,9 +422,11 @@ def knowledge_markdown(entry: dict[str, Any], text: str, summary: str | None) ->
             f"  - {quote(entry['source_id'])}",
             f"source_revision: {quote(entry['revision_id'])}",
             f"source_hash: {quote(entry['source_hash'])}",
-            f"source_kind: {quote(entry.get('source_kind', 'local_file'))}",
-            f"privacy_scope: {quote(entry.get('privacy_scope', 'private_staging'))}",
-            f"category: {quote(entry.get('category_candidate', '待确认'))}",
+            *([] if v043 else [
+                f"source_kind: {quote(entry.get('source_kind', 'local_file'))}",
+                f"privacy_scope: {quote(entry.get('privacy_scope', 'private_staging'))}",
+                f"category: {quote(entry.get('category_candidate', '待确认'))}",
+            ]),
             'provenance: "extracted_and_reviewed"',
             'review_status: "approved"',
             'evidence_status: "verified"',
@@ -694,11 +725,14 @@ def ingest(args: argparse.Namespace) -> dict[str, Any]:
         relative_text = relative.as_posix()
         identity = source_identity(label, current_root_id, relative_text)
         seen_identities.add(identity)
-        if path.suffix.lower() not in TEXT_SUFFIXES:
+        pdf = path.suffix.lower() == ".pdf" and getattr(args, "pdf", False)
+        if path.suffix.lower() not in TEXT_SUFFIXES and not pdf:
             counts["skipped"] += 1
             continue
         try:
             raw, text = read_text_file(path)
+            if getattr(args, "expected_hash", None) and digest_bytes(raw) != args.expected_hash:
+                raise ValueError("读取期间来源有变化，请重新预览")
         except (OSError, ValueError) as exc:
             counts["skipped"] += 1
             errors.append({"path": str(path), "error": str(exc)})
@@ -781,7 +815,7 @@ def ingest(args: argparse.Namespace) -> dict[str, Any]:
             "reviewed_at": None,
             "parser": {
                 "name": (
-                    "ooxml-visible-text"
+                    "pypdf" if pdf else "ooxml-visible-text"
                     if path.suffix.lower() in {".docx", ".pptx", ".xlsx"}
                     else "utf-8-fixture"
                 ),

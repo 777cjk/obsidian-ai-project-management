@@ -1,5 +1,13 @@
 # Local Deployment
 
+## 0.7.0 试用与回退
+
+先在仓外备份整个旧工作区。在副本上用新版 `scripts/assistant.py --workspace "副本" upgrade` 检查原版 0.6.0 的五个工具文件。预览通过且同意后加 `--confirm`。该操作仅替换副本里的 .tools 并留下 .tools-before-0.7.0。修改过的旧脚本、来源不明的目录和重复升级会被拒绝。旧目录中的手写 AGENTS.md 不会被改写，接续时优先读新版 .tools/FIRST_RUN.md。
+
+回滚时优先重新打开升级前的完整工作区，保留新版新增稿另行核对。不要直接用旧版处理新版确认过的计划和 PDF 快照。对于已有的通用 Obsidian 主库或旧知识工作区，只能在单独位置初始化助理并使用 bind 建立只读关联。详见 [操作说明](FIRST_RUN.md)。
+
+主入口默认只需 Python 3.10 或更新版本。文字型 PDF 选项在本机使用 pypdf 6.21.4 验过，导入前可用 `python3 -c "import pypdf; print(pypdf.__version__)"` 核对当前解释器。没有该包就保留阅读缺口。
+
 For the private workspace follow [FIRST_RUN.md](FIRST_RUN.md). The installer below is optional. Roll back the code with a separate checkout of v0.5.0. Keep the private workspace and its snapshots outside Git. Do not replace the private vault when reverting the code. The original v0.5.0 does not have the new private-workspace commands. Keep its Markdown readable and preserve the embedded tools if you return to the old scanner.
 
 For v0.6.0, use an empty directory outside the source checkout. The embedded .tools copy survives moving the original download. To try an updated copy, back up the whole workspace, verify the new checkout, then run its scripts/assistant.py against a separate copy of the workspace using resume first. A different tool version will not replace the original tools on init. Do not run the older review-profile approval flow against the private .sources directory. That directory is reserved for unreviewed inputs. Keep confirmed background in the vault.
@@ -110,7 +118,4 @@ checkout and inspect the restored directory before restarting the host.
 
 ## Relationship to the ingest adapter
 
-The sibling `obsidian-knowledge-ingest` repository has its own Python-local
-deployment and verification flow. Install the two packages independently;
-connector OAuth, parser packages, and private vault adapters stay outside this
-portable Skill.
+The core reads v1 manifests produced by the companion obsidian-knowledge-ingest 0.4.0. Existing local exports work without installing a connector. The optional companion source bundle can be kept beside this checkout. Account connections and optional parsers stay opt-in. Use the primary FIRST_RUN.md and keep connector staging outside both repositories.

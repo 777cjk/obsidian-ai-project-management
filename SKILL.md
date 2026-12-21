@@ -9,7 +9,9 @@ Use this skill when a user wants an AI assistant to manage, continue, review, or
 
 ## New private workspace
 
-For personal deployment or “帮我整理电脑资料、建立个人助理”, follow [FIRST_RUN.md](FIRST_RUN.md). Use scripts/assistant.py as the guided entry, which wraps the existing scanner and knowledge loop. Keep existing managed vaults separate. Use only confirmed sources and preserve user edits.
+For personal deployment or “帮我整理电脑资料、建立个人助理”, follow [FIRST_RUN.md](FIRST_RUN.md). Use scripts/assistant.py as the guided entry, which wraps the existing scanner and knowledge loop. For existing managed vaults use bind with an explicitly selected card, legacy reviewed workspace or approved profile after consent. Keep the original host responsible for canonical writes. Use only confirmed sources and preserve user edits.
+
+For a named matter run resume first. Check external, changed_refs, coverage, requires_review and task_conflicts before recommending an action. Re-preview changed sources using plan --project NAME --refresh. When a companion manifest is supplied, use plan --manifest FILE --root AUTHORIZED_ROOT --project NAME. Only run build on a confirmed preview. Use a new filename for revised drafts and pass the reviewed revision back to save. On drift, read again. Never treat a suggested draft, host update proposal or a saved file as sent or approved.
 
 ## Operating Contract
 
