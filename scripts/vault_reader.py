@@ -190,6 +190,18 @@ class _Budget:
             raise _BudgetExceeded
 
 
+def _asset_path(base: Path, folder: str, value: str) -> Path:
+    # Parse the writer's separator before pathlib can collapse empty or dot segments.
+    # Preserve the manifest value itself for the exact Markdown comparison below.
+    if not isinstance(value, str):
+        raise ValueError
+    parent, leaf = value.replace("\\", "/").split("/")
+    if (parent != folder or not leaf or leaf.endswith((".", " "))
+            or not leaf.isprintable() or re.search(r'[<>:"|?*]', leaf)):
+        raise ValueError
+    return base / folder / leaf
+
+
 def _asset(base: Path, entry: dict, terms: list[str], budget: _Budget) -> dict | None:
     source = entry["source_id"]
     revision = entry["revision_id"]
@@ -204,12 +216,11 @@ def _asset(base: Path, entry: dict, terms: list[str], budget: _Budget) -> dict |
     ):
         raise ValueError
     # Only the two fixed children of the workspace are readable. Never open locator.
-    for folder in ("raw", "knowledge"):
-        rel = Path(entry[folder + "_path"])
-        if rel.parent != Path(folder) or rel.name == ".." or "\\" in str(rel) or ":" in str(rel):
-            raise ValueError
-    raw = _file(base / entry["raw_path"])
-    asset = _file(base / entry["knowledge_path"], 2 * loop.MAX_FILE_BYTES + 65536)
+    raw_path = _asset_path(base, "raw", entry["raw_path"])
+    knowledge_path = _asset_path(base, "knowledge", entry["knowledge_path"])
+    raw = _file(raw_path)
+    asset = _file(knowledge_path, 2 * loop.MAX_FILE_BYTES + 65536)
+    relative = asset.relative_to(base).as_posix()
     budget.reserve(raw, asset)
     binary, text = loop.read_text_file(raw)
     digest = loop.digest_bytes(binary)
@@ -246,8 +257,8 @@ def _asset(base: Path, entry: dict, terms: list[str], budget: _Budget) -> dict |
         offset = max(0, min(positions) - 80) if len(snippet) > 360 else 0
         return {
             "title": title, "source_refs": [source], "source_hash": digest,
-            "knowledge_path": entry["knowledge_path"], "source_revision": revision,
-            "line": line_no, "citation": f"{entry['knowledge_path']}:{line_no}#source:{source}",
+            "knowledge_path": relative, "source_revision": revision,
+            "line": line_no, "citation": f"{relative}:{line_no}#source:{source}",
             "snippet": snippet[offset:offset + 360], "snippet_truncated": len(snippet) > 360,
         }
     return None

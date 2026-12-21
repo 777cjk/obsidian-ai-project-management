@@ -31,9 +31,9 @@ class VaultReaderTests(unittest.TestCase):
     def read_card(self, project="样例"):
         return read_context(project=project, card=str(self.card))
 
-    def ingest(self, filename="fixture.txt", text="第一行\n样例与摄影\n", decision="approve"):
+    def ingest(self, filename="fixture.txt", text="第一行\n样例与摄影\n", decision="approve", *, newline=None):
         source = self.base / filename
-        source.write_text(text, encoding="utf-8")
+        source.write_text(text, encoding="utf-8", newline=newline)
         parser = loop.parser()
         common = ["--workspace", str(self.workspace)]
         result = loop.ingest(parser.parse_args(["ingest", *common, "--source", str(source)]))
@@ -42,7 +42,7 @@ class VaultReaderTests(unittest.TestCase):
                 "review", *common, "--candidate", result["candidates"][0], "--decision",
                 decision, "--summary", "未经独立校验的摘要",
             ]))
-        return json.loads(self.manifest.read_text())["entries"][-1]
+        return json.loads(self.manifest.read_bytes())["entries"][-1]
 
     def read_old(self, **kwargs):
         return read_context(project="样例", legacy=str(self.workspace), **kwargs)
@@ -79,7 +79,7 @@ class VaultReaderTests(unittest.TestCase):
         for marker in ("false", "true-ish", "true\nproject_card: false"):
             self.write_card(project_card=marker)
             self.assertIsNone(self.read_card()["card"])
-        self.card.write_text("---\nname: 样例\n---\nproject_card: true")
+        self.card.write_text("---\nname: 样例\n---\nproject_card: true", encoding="utf-8")
         self.assertIsNone(self.read_card()["card"])
         self.assertTrue(self.read_old()["warnings"])
         self.assertFalse(self.workspace.exists())
@@ -93,10 +93,42 @@ class VaultReaderTests(unittest.TestCase):
         for path in (link, linked_dir / self.card.name, self.base / ".." / self.base.name / self.card.name):
             self.assertIsNone(read_context(project="样例", card=str(path))["card"])
 
+    def test_portable_reviewed_paths_preserve_crlf_and_original_metadata(self):
+        initial = self.ingest(newline="\r\n")
+        raw = self.workspace / initial["raw_path"]
+        asset = self.workspace / initial["knowledge_path"]
+        text = raw.read_bytes().decode("utf-8")
+        self.assertIn("\r\n", text)
+        data = json.loads(self.manifest.read_bytes())
+        entry = data["entries"][0]
+        for separator in ("\\", "/"):
+            with self.subTest(separator=separator):
+                entry["raw_path"] = "raw" + separator + raw.name
+                entry["knowledge_path"] = "knowledge" + separator + asset.name
+                self.manifest.write_bytes(json.dumps(data).encode())
+                markdown = loop.knowledge_markdown(entry, text, "已审核")
+                asset.write_bytes(markdown.encode())
+                before = self.snapshot()
+                result = self.read_old()
+                self.assertEqual(len(result["approved"]), 1, result)
+                hit = result["approved"][0]
+                self.assertEqual(hit["snippet"], "样例与摄影")
+                self.assertEqual(markdown.splitlines()[hit["line"] - 1], hit["snippet"])
+                self.assertEqual(hit["knowledge_path"], "knowledge/" + asset.name)
+                self.assertTrue(hit["citation"].startswith(f"knowledge/{asset.name}:{hit['line']}#"))
+                self.assertEqual(before, self.snapshot())
+
+        for prefix in ("knowledge//", "knowledge\\/", "knowledge/./", "knowledge\\..\\knowledge\\",
+                       "knowledge/nested/", "C:\\knowledge\\", "\\knowledge\\", "knowledge/C:"):
+            with self.subTest(prefix=prefix):
+                entry["knowledge_path"] = prefix + asset.name
+                self.manifest.write_bytes(json.dumps(data).encode())
+                self.assertEqual(self.read_old()["legacy_skipped"], 1)
+
     def test_043_markdown_requires_exact_historical_metadata(self):
-        entry = self.ingest()
+        entry = self.ingest(newline="\r\n")
         asset = self.workspace / entry["knowledge_path"]
-        old = "\n".join(line for line in asset.read_text(encoding="utf-8").split("\n")
+        old = "\n".join(line for line in asset.read_bytes().decode("utf-8").split("\n")
                         if not line.startswith(("source_kind:", "privacy_scope:", "category:")))
         asset.write_bytes(old.encode())
         self.assertFalse(self.read_old()["approved"])
@@ -121,7 +153,7 @@ class VaultReaderTests(unittest.TestCase):
         hit = result["approved"][0]
         self.assertEqual(hit["source_refs"], [entry["source_id"]])
         asset = self.workspace / hit["knowledge_path"]
-        self.assertEqual(hit["snippet"], asset.read_text().splitlines()[hit["line"] - 1])
+        self.assertEqual(hit["snippet"], asset.read_text(encoding="utf-8").splitlines()[hit["line"] - 1])
         self.assertIn(f":{hit['line']}#", hit["citation"])
         self.assertNotIn("未经独立校验", str(result))
         self.assertEqual(len(self.read_old()["approved"]), 2)
@@ -151,9 +183,9 @@ class VaultReaderTests(unittest.TestCase):
         self.ingest(text="样例更新", decision=None)
         self.ingest("sensitive.md", text="样例 token=fictional-private")
         self.ingest("revoked.md")
-        data = json.loads(self.manifest.read_text())
+        data = json.loads(self.manifest.read_bytes())
         data["entries"][-1]["revoked_at"] = "today"
-        self.manifest.write_text(json.dumps(data))
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
         result = self.read_old()
         self.assertEqual(result["approved"], [])
         self.assertNotIn("fictional-private", str(result))
@@ -165,9 +197,9 @@ class VaultReaderTests(unittest.TestCase):
         result = read_context(**args)
         self.assertIn("示例：春天", result["approved"][0]["snippet"])
         self.assertTrue(result["approved"][0]["snippet_truncated"])
-        data = json.loads(self.manifest.read_text())
+        data = json.loads(self.manifest.read_bytes())
         data["entries"].append(dict(data["entries"][0], review_status="unreviewed"))
-        self.manifest.write_text(json.dumps(data))
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
         result = read_context(**args)
         self.assertTrue(result["card"])
         self.assertFalse(result["approved"])
@@ -187,12 +219,12 @@ class VaultReaderTests(unittest.TestCase):
             self.assertFalse(self.read_old()["approved"])
             path.unlink()
             path.write_bytes(content)
-        data = json.loads(self.manifest.read_text())
+        data = json.loads(self.manifest.read_bytes())
         for value in ("../raw_path", "/tmp/fake", None, {"bad": True}):
             data["entries"][0]["raw_path"] = value
-            self.manifest.write_text(json.dumps(data))
+            self.manifest.write_text(json.dumps(data), encoding="utf-8")
             self.assertFalse(self.read_old()["approved"])
-        self.manifest.write_text("{")
+        self.manifest.write_text("{", encoding="utf-8")
         self.assertTrue(self.read_old()["warnings"])
 
 
