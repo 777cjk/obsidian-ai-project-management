@@ -125,8 +125,8 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.8.0"
-    if old in ("0.7.0", "0.7.1"):
+    target = "0.8.1"
+    if old in ("0.7.0", "0.7.1", "0.8.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
             "profile_scan.py": "e3c43aea9e170f8a211c12947dc5fb888decae46ec04627441b133ca17d0c76b",
@@ -146,8 +146,17 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "aa7c419f2350c24cbcd0865c666740b34d121a6a5ad8b32ba753c466c639f324",
                 "VERSION": "902311c7bb38fa1658ff403def6158ee7378fe9d6e2e284fa1c38735c31bd30b",
             })
+        if old == "0.8.0":
+            expected.update({
+                "assistant.py": "e68f57a0504a7b1f18aa45e0f73e0c8e3b4f5df26bebe587a242d42e9a49c199",
+                "vault_reader.py": "5fd5fbbcda5bb903c44f15ff2a13e603f955733044618696e048995e389883df",
+                "creative_recall.py": "6c3dad78b9a2c7c93241ec4e9dea49e6b159243f478ebde7d2b9f6c505e729fb",
+                "local_bge.py": "4a8f75d6b39e1a903f970c8ece8a121be30fca3e54aa2b3a180993df1c20f6ef",
+                "FIRST_RUN.md": "e57a68e5e66ef498885b07542e186b4bcd68ac01240fa187c018a0d9f6d9cc01",
+                "VERSION": "a66780da23103beaf12432b418508966b31a2a3a787f9468a5b6cdaa8667c1ef",
+            })
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0 或 0.7.1，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1 或 0.8.0，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
@@ -401,6 +410,10 @@ def digest(entry, stage, record):
             kind = "背景线索"
         if kind != "摘要" or not signals:
             signals.append([n, kind, line[:160]])
+    if raw.suffix.lower() == ".json":
+        creative = creative_recall.preview(text)
+        if creative is not None:
+            signals = creative
     return {
         "path": record["path"],
         "stamp": [record[k] for k in STAMP],

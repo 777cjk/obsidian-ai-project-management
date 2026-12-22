@@ -89,6 +89,40 @@ def unique_fields(pairs):
     return record
 
 
+def preview(text):
+    """Use the exported title and body in both Markdown views, with original value lines."""
+    try:
+        row = json.loads(text, object_pairs_hook=unique_fields)
+        if not isinstance(row, dict) or row.get("schema") != "creative-work/v1":
+            return None
+        if isinstance(row.get("review"), dict) and row["review"].get("decision") == "exclude":
+            return []
+        lines = text.splitlines(keepends=True)
+        offset = 0
+        fields = {}
+        decoder = json.JSONDecoder()
+        for number, line in enumerate(lines, 1):
+            for match in re.finditer(r'"(title|body)"\s*:', line):
+                key = match[1]
+                if key in fields:
+                    continue
+                pos = offset + match.end()
+                while pos < len(text) and text[pos].isspace():
+                    pos += 1
+                value, _ = decoder.raw_decode(text, pos)
+                if isinstance(value, str) and value == row.get(key):
+                    safe = scan.redacted_line(value)
+                    if safe:
+                        fields[key] = [number + text[offset:pos].count("\n"), "摘要",
+                                       safe if len(safe) <= 160 else safe[:159] + "…"]
+            offset += len(line)
+            if len(fields) == 2:
+                break
+        return [fields[k] for k in ("title", "body") if k in fields]
+    except (ValueError, RecursionError):
+        return None
+
+
 def read(library, project, stage, local, status):
     works, gaps = [], []
     owners = defaultdict(list)

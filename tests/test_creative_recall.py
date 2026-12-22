@@ -143,6 +143,20 @@ class CreativeTests(unittest.TestCase):
         self.assertFalse(now["hits"])
         self.cli(*save, fail=True)
 
+    def test_map_and_brief_show_the_export_with_correct_source_lines(self):
+        self.write(piece())
+        other = piece("other", title="下雪了", body="两行足迹。")
+        (self.source / "紧凑.json").write_text(json.dumps(other), encoding="utf-8")
+        self.build(*self.project)
+        page = self.cli("brief", *self.project)["page"]
+        for path in (self.vault / "资料地图.md", self.vault / page):
+            text = path.read_text(encoding="utf-8")
+            for expected in ("门前的雨", "停下来听雨", "L5", "L6", "下雪了", "两行足迹", "L1"):
+                self.assertIn(expected, text)
+            self.assertNotIn("L1　{", text)
+        h = next(h for h in self.cli("resume", *self.project)["hits"] if "作品.json" in h["source"])
+        self.assertEqual(h["signals"], [[5, "摘要", piece()["title"]], [6, "摘要", piece()["body"]]])
+
     def test_unassigned_and_conflicts(self):
         self.write(piece())
         self.build()
