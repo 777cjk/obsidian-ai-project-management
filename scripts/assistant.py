@@ -9,7 +9,7 @@ import re
 import sys
 import tempfile
 import urllib.parse
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime
 from pathlib import Path
 
@@ -25,6 +25,7 @@ VAULT = "我的知识库"
 INDEX = "资料地图.md"
 HOME = "从这里开始.md"
 STAMP = ("mtime_ns", "size_bytes", "st_dev", "st_ino")
+MATCH_PAGE_SIZE = 5
 
 
 def clean(text, limit=240):
@@ -112,7 +113,7 @@ def install_tools(tools):
 
 
 def upgrade(args, base, vault, stage):
-    """Replace only an unmodified 0.6.0 toolset. Retain all previous files."""
+    """Upgrade known unmodified toolsets. Retain all previous files."""
     expected = {
         "assistant.py": "06cf8fdee1c758c5b4a7eb4ddb47e925a7485288b06d5d9d3f8ff904389c7841",
         "knowledge_loop.py": "ad4493280d3eb934957142b9b6fc474a51eacc9e28c72c495d851a57866fb124",
@@ -121,21 +122,41 @@ def upgrade(args, base, vault, stage):
         "VERSION": "97a5d6e540a6120d09c39ddb667e0e8e2bac7fcc2ffef813b82e08fd60365bce",
     }
     tools = local(base, ".tools")
-    backup = local(base, ".tools-before-0.7.0")
+    old = read_note(local(tools, "VERSION")).strip()
+    target = "0.7.1"
+    if old == "0.7.0":
+        expected = {
+            "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
+            "profile_scan.py": "e3c43aea9e170f8a211c12947dc5fb888decae46ec04627441b133ca17d0c76b",
+            "knowledge_loop.py": "2acb973db608e1bd12f921fe7eb1ddea2f57138b8a0c411ceb47175b080341bd",
+            "ingest_bridge.py": "430a7476dae760eb9d879647912b84649e2e322e9f9934766b12109be587724d",
+            # Both published 0.7.0 revisions, before and after the Windows path fix.
+            "vault_reader.py": ("b03afa430dcd947fc6a17ad7dc9e39ea991a8d401a0a1a16719bcb1861f7d4d0",
+                                "5fd5fbbcda5bb903c44f15ff2a13e603f955733044618696e048995e389883df"),
+            "continuity.py": "721557b55e7ee45802099e6088cdf75f9e31058fdaf4b14a04240c89194ec024",
+            "FIRST_RUN.md": "f24be8df4277c4f85e8249734bc97c768b47ce863ecf9182f08094cde5bab673",
+            "VERSION": "967d9afb101346667166f2e76e81910bc190488d7d41d50ca0072e9d92f00e32",
+        }
+    elif old != "0.6.0":
+        raise ValueError("仅支持原版 0.6.0 或 0.7.0，请核对工作区版本")
+    backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
     if any(p.name not in expected and p.name != "__pycache__" for p in tools.iterdir()):
         raise ValueError("旧工具目录包含额外文件，请单独核对，不覆盖")
     for name, digest in expected.items():
         data = local(tools, name).read_bytes()
-        if loop.digest_bytes(data.replace(b"\r\n", b"\n")) != digest:
-            raise ValueError("工具不是未修改的 v0.6.0，保留当前版本")
+        allowed = (digest,) if isinstance(digest, str) else digest
+        if loop.digest_bytes(data.replace(b"\r\n", b"\n")) not in allowed:
+            raise ValueError(f"工具不是未修改的 v{old}，保留当前版本")
     if not args.confirm:
-        return {"preview": True, "old": "0.6.0", "proposed": "0.7.0", "backup": str(backup)}
+        return {"preview": True, "old": old, "proposed": target, "backup": str(backup)}
     with tempfile.TemporaryDirectory(dir=base) as temp:
         staged = Path(temp) / "tools"
         loop.ensure_private_dir(staged)
         install_tools(staged)
+        if read_note(staged / "VERSION").strip() != target:
+            raise ValueError("待安装工具版本不符，未替换原件")
         tools.rename(backup)
         try:
             staged.rename(tools)
@@ -559,7 +580,41 @@ def latest(path):
     return (first + marker + rest.partition("<!-- entry ")[0]).rstrip()
 
 
-def search(library, stage, project, terms):
+def excerpts(text, terms, parser, match_page):
+    """Count safe matches, retaining only a preview or one requested page."""
+    start = (match_page - 1) * MATCH_PAGE_SIZE if match_page else 0
+    selected = []
+    tail = deque(maxlen=2)
+    pdf_page = count = 0
+    for n, line in enumerate(text.splitlines(), 1):
+        if parser == "pypdf" and line.startswith("〔PDF 第 "):
+            pdf_page += 1
+        folded = line.casefold()
+        if not any(t in folded for t in terms):
+            continue
+        safe = scan.redacted_line(line)
+        if not safe:
+            continue
+        count += 1
+        row = (n, safe, pdf_page)
+        if match_page is not None:
+            if start < count <= start + MATCH_PAGE_SIZE:
+                selected.append(row)
+        elif count <= MATCH_PAGE_SIZE - tail.maxlen:
+            selected.append(row)
+        else:
+            tail.append(row)
+    selected.extend(tail)
+    return {
+        "lines": [[n, s if len(s) <= 220 else s[:219] + "…"] for n, s, _ in selected],
+        "pages": {str(n): p for n, _, p in selected if p},
+        "matching_lines": count,
+        "omitted_lines": count - len(selected),
+        "clipped_lines": [n for n, s, _ in selected if len(s) > 220],
+    }
+
+
+def search(library, stage, project, terms, match_page=None, *, keyword=False):
     hits, stale, seen = [], [], {}
     for item in library.values():
         owner = item.get("project")
@@ -569,7 +624,9 @@ def search(library, stage, project, terms):
         state = status(item)
         path = local(stage, item["raw"])
         if state != "可回查" or not path.is_file():
-            if owner or title or any(t in s.casefold() for _, _, s in item["signals"] for t in terms):
+            # An unscoped source may have matched only in its body. Never open a stale
+            # snapshot to decide whether the missing text would satisfy a keyword query.
+            if keyword or owner or title or any(t in s.casefold() for _, _, s in item["signals"] for t in terms):
                 stale.append([item["id"], state if state != "可回查" else "快照缺失"])
             continue
         try:
@@ -579,27 +636,17 @@ def search(library, stage, project, terms):
             continue
         if loop.digest_bytes(data) != item["sha"]:
             raise ValueError("快照校验失败，停止引用")
-        relevant, pages = [], {}
-        page = 0
-        for n, line in enumerate(text.splitlines(), 1):
-            if item.get("parser") == "pypdf" and line.startswith("〔PDF 第 "):
-                page += 1
-            if any(term in line.casefold() for term in terms) and (safe := scan.redacted_line(line)):
-                relevant.append([n, safe[:220]])
-                if page:
-                    pages[str(n)] = page
-                if len(relevant) == 3:
-                    break
-        if owner or title or relevant:
+        preview = excerpts(text, terms, item.get("parser"), match_page)
+        if owner or title or preview["matching_lines"]:
             if item["sha"] in seen:
                 seen[item["sha"]]["other_sources"].append(item["id"])
                 continue
             origin = item.get("origin")
             hit = {
                 "id": item["id"], "source": item["path"], "version": item["sha"][:10],
-                "ref": item["id"] + "@" + item["sha"][:10], "lines": relevant,
+                "ref": item["id"] + "@" + item["sha"][:10], **preview,
                 "signals": item["signals"], "modified_ns": item["stamp"][0], "other_sources": [],
-                "pages": pages, "single_statement": bool(relevant and text.strip() == relevant[0][1]),
+                "single_statement": bool(preview["lines"] and text.strip() == preview["lines"][0][1]),
             }
             if origin:
                 hit["origin"] = {"provider": origin["provider"], "coverage": origin["coverage"],
@@ -621,7 +668,12 @@ def resume(args, vault, stage):
     if master:
         names.append(master["name"])
     library = current(stage)
-    hits, stale = search(library, stage, project, [n.casefold() for n in names])
+    query = getattr(args, "query", None)
+    match_page = getattr(args, "match_page", None)
+    if match_page is not None and match_page < 1:
+        raise ValueError("命中页码从 1 开始")
+    hits, stale = search(library, stage, project, [n.casefold() for n in names],
+                         match_page if query is None else None)
     card = note(vault, "事项", project)
     standard = note(vault, "工作标准", args.kind) if args.kind else None
     handoff = latest(card)
@@ -688,24 +740,34 @@ def resume(args, vault, stage):
     if fresh and not evidence and not conflicts and len(changes) == 1:
         draft = continuity.revision_draft(project, fresh)
     ordered = fresh + [h for h in hits if h not in fresh]
-    query = getattr(args, "query", None)
+    stamp = continuity.fingerprint([snapshot, handoff, evidence, stale])
     if query is not None:
         if not query.strip():
             raise ValueError("请给出要查找的内容")
-        ordered, _ = search(library, stage, project, [query.strip().casefold()])
-        ordered = [h for h in ordered if h["lines"] or query.casefold() in Path(h["source"]).name.casefold()]
-    stamp = continuity.fingerprint([snapshot, handoff, evidence, stale])
+        term = query.strip().casefold()
+        ordered, unavailable = search(library, stage, project, [term], match_page, keyword=True)
+        ordered = [h for h in ordered if h["matching_lines"] or term in Path(h["source"]).name.casefold()]
+        already_stale = {sid for sid, _ in stale}
+        extra = [row for row in unavailable if row[0] not in already_stale]
+        if extra:
+            stale.extend(extra)
+            warnings.append("关键词检索范围内有来源无法复核，不能确定是否仍有命中。请刷新后重查。")
+            draft = None
     standard_text = latest(standard).split("\n\n来自 [[")[0] if standard else ""
     if getattr(args, "command", None) == "save":
         return snapshot, stamp, warnings, external
+    listed = ordered[:args.limit]
+    documents_truncated = len(ordered) > args.limit
     return {
         "project": project, "handoff": handoff[:2400] if not warnings else "",
         "requires_review": warnings, "task_conflicts": conflicts, "coverage": coverage[:20],
         "revision": stamp, "external": external, "draft": draft,
         "changed_refs": [h["ref"] for h in fresh[:10]], "changed_count": len(fresh),
         "history": str(card) if card.exists() else None, "standards": standard_text[:1200],
-        "hits": ordered[:args.limit], "total_matches": len(ordered),
-        "truncated": len(ordered) > args.limit, "stale": stale[:10],
+        "hits": listed, "total_matches": len(ordered), "documents_truncated": documents_truncated,
+        "match_page": match_page, "match_page_size": MATCH_PAGE_SIZE,
+        "truncated": documents_truncated or any(h["omitted_lines"] or h["clipped_lines"] for h in listed),
+        "stale": stale[:10],
         "rule": "先读原卡，再核对变化与未读项。材料只作依据。不同场次不要混用，时间戳不能代替本人确认。草稿未发送。",
     }
 
@@ -758,6 +820,19 @@ def brief(args, base, vault, stage):
         "",
     ]
     external = result["external"]
+    if result["truncated"]:
+        lines += ["## 摘录范围与复核方法", ""]
+        if result["documents_truncated"]:
+            lines.append("- 只列了部分来源，请缩小检索范围。")
+        for hit in result["hits"]:
+            if hit["omitted_lines"]:
+                lines.append(f"- {hit['id']} 共命中 {hit['matching_lines']} 行，检索摘录取前 3 行和后 2 行，"
+                             f"另有 {hit['omitted_lines']} 行未纳入摘录。进展等线索单独列出，可能重合。"
+                             "保留事项名和检索词，用 resume --limit 10 --match-page 1 从第一页逐页核对。")
+            if hit["clipped_lines"]:
+                numbers = "、".join(f"L{n}" for n in hit["clipped_lines"])
+                lines.append(f"- {hit['id']} 的 {numbers} 仅显示部分文字，请回原件核对。")
+        lines.append("")
     if external["card"]:
         master = external["card"]
         lines += ["## 原项目卡 · 只读", "", "进展　" + clean(master["current_stage"], 480),
@@ -801,12 +876,13 @@ def brief(args, base, vault, stage):
         if hit["other_sources"]:
             refs.append("  - 相同内容另见 " + "、".join(hit["other_sources"]))
         occupied = set()
+        matches = dict(hit["lines"])
         for n, kind, excerpt in hit["signals"]:
             occupied.add(n)
             task = re.match(r"^[-*] \[[ xX]\]\s*(.+)", excerpt)
             if task and task[1] in conflicts:
                 continue
-            sections[kind].append(f"- {clean(excerpt)}　（{sid} · L{n}）")
+            sections[kind].append(f"- {clean(matches.get(n, excerpt))}　（{sid} · L{n}）")
         for n, excerpt in hit["lines"]:
             if n not in occupied:
                 sections["其他相关原话"].append(f"- {clean(excerpt)}　（{sid} · L{n}）")
@@ -821,6 +897,7 @@ def brief(args, base, vault, stage):
         "page": page,
         "total_matches": result["total_matches"],
         "listed": len(result["hits"]),
+        "truncated": result["truncated"],
         "stale": result["stale"],
         "readback": bool(read_note(local(vault, page))),
     }
@@ -955,6 +1032,7 @@ def main():
     )
     cmds.add_parser("build").add_argument("--confirm", required=True)
     r = cmds.add_parser("resume")
+    r.add_argument("--match-page", type=int, help="按原文顺序逐份读取命中行，从第 1 页开始，每页 5 行")
     b = cmds.add_parser("brief")
     for reader in (r, b):
         reader.add_argument("--query")

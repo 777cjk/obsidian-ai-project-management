@@ -13,6 +13,8 @@ For personal deployment or “帮我整理电脑资料、建立个人助理”, 
 
 For a named matter run resume first. Check external, changed_refs, coverage, requires_review and task_conflicts before recommending an action. Re-preview changed sources using plan --project NAME --refresh. When a companion manifest is supplied, use plan --manifest FILE --root AUTHORIZED_ROOT --project NAME. Only run build on a confirmed preview. Use a new filename for revised drafts and pass the reviewed revision back to save. On drift, read again. Never treat a suggested draft, host update proposal or a saved file as sent or approved.
 
+For questions about changing views or revisiting a topic, compare an earlier claim, an observed response and a later correction with dated sources. Keep hypotheses separate. Check `truncated`, `documents_truncated`, and each hit's `omitted_lines` and `clipped_lines`. Follow the paging instructions in [FIRST_RUN.md](FIRST_RUN.md) before drawing conclusions. [Worked example](examples/旧题新答.md).
+
 ## Operating Contract
 
 Treat one Obsidian project card as the canonical state source. Do not infer project status from chat history, filenames alone, generated candidates, or old reports.

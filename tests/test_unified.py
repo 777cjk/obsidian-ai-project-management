@@ -170,6 +170,79 @@ class UnifiedTests(unittest.TestCase):
         self.cli(*overlap, fail=True)
         self.assertEqual(self.cli("resume", *self.matter)["project"], self.project)
 
+    def test_long_record_keeps_both_ends_and_every_match_is_recoverable(self):
+        lines = [f"镜头紧张 {i}" for i in range(12)]
+        lines.insert(3, "不相干的旁注")
+        lines.insert(6, "与这个问题无关的旁注")
+        lines[-1] += " 最后一次反馈"
+        self.early.write_text("\n".join(lines), encoding="utf-8")
+        self.collect("--source", self.source)
+        args = [*self.matter, "--query", "镜头紧张"]
+        result = self.cli("resume", *args)
+        hit, = result["hits"]
+        self.assertEqual([n for n, _ in hit["lines"]], [1, 2, 3, 13, 14])
+        self.assertIn("最后一次反馈", hit["lines"][-1][1])
+        self.assertEqual((hit["matching_lines"], hit["omitted_lines"]), (12, 7))
+        self.assertTrue(result["truncated"])
+        self.assertFalse(result["documents_truncated"])
+        self.assertNotIn("无关的旁注", str(result))
+        pages = [self.cli("resume", *args, "--match-page", i) for i in (1, 2, 3)]
+        self.assertTrue(all(p["revision"] == result["revision"] for p in pages))
+        self.assertEqual([n for p in pages for n, _ in p["hits"][0]["lines"]],
+                         [n for n in range(1, 15) if n not in (4, 7)])
+        self.assertFalse(self.cli("resume", *args, "--match-page", 4)["hits"][0]["lines"])
+        self.cli("resume", *args, "--match-page", 0, fail=True)
+        report = self.cli("brief", *args)
+        page = (self.vault / report["page"]).read_text(encoding="utf-8")
+        self.assertIn("另有 7 行", page)
+        self.assertIn("最后一次反馈", page)
+        self.assertIn("L14", page)
+        self.assertNotIn("无关的旁注", page)
+        self.early.write_text("改稿", encoding="utf-8")
+        stale = self.cli("resume", *args, "--match-page", 2)
+        self.assertTrue(stale["requires_review"])
+        self.assertFalse(stale["hits"])
+
+    def test_fourth_match_and_clipped_line_are_visible(self):
+        self.early.write_text("站姿 1\n站姿 2\n站姿 3\n站姿 后来改变想法", encoding="utf-8")
+        self.reply.write_text("站姿 " + "很" * 300 + "长", encoding="utf-8")
+        self.collect("--source", self.source)
+        args = [*self.matter, "--query", "站姿"]
+        result = self.cli("resume", *args)
+        self.assertFalse(result["truncated"])
+        self.assertIn("后来改变想法", result["hits"][0]["lines"][-1][1])
+        self.collect("--source", self.later)
+        longer = self.cli("resume", *args)
+        self.assertTrue(longer["truncated"])
+        self.assertEqual([h["clipped_lines"] for h in longer["hits"] if h["clipped_lines"]], [[1]])
+        report = self.cli("brief", *args)
+        self.assertIn("仅显示部分文字", (self.vault / report["page"]).read_text(encoding="utf-8"))
+
+    def test_unscoped_keyword_page_warns_when_source_changes(self):
+        self.early.write_text("旁注\n" + "人像练习\n" * 7, encoding="utf-8")
+        plan = self.cli("plan", "--source", self.source)
+        self.cli("build", "--confirm", plan["confirm"])
+        args = ["resume", *self.matter, "--query", "人像练习", "--match-page"]
+        first = self.cli(*args, 1)
+        self.assertEqual(first["hits"][0]["matching_lines"], 7)
+        self.early.write_text("已改稿", encoding="utf-8")
+        second = self.cli(*args, 2)
+        self.assertTrue(second["requires_review"])
+        self.assertFalse(second["hits"])
+        self.assertEqual(second["stale"][0][0], first["hits"][0]["id"])
+
+    def test_project_name_paging_keeps_source_and_revision(self):
+        self.early.write_text((self.project + " 已确认\n") * 6, encoding="utf-8")
+        self.collect("--source", self.source)
+        preview = self.cli("resume", *self.matter)
+        end = self.cli("resume", *self.matter, "--match-page", 2)
+        self.assertEqual(preview["revision"], end["revision"])
+        self.assertEqual(end["hits"][0]["lines"], [[6, self.project + " 已确认"]])
+        report = self.cli("brief", *self.matter)
+        page = (self.vault / report["page"]).read_text(encoding="utf-8")
+        self.assertIn("另有 1 行未纳入摘录", page)
+        self.assertIn("--limit 10 --match-page 1", page)
+
     def test_refresh_checks_all_prior_roots_without_reading_new_files_early(self):
         sub = self.source / "深层目录"
         sub.mkdir()
