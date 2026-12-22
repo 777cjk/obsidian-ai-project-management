@@ -44,3 +44,10 @@ WeChat Moments source research (no code bundled):
 
 Check the current upstream repository before copying code, documentation, or
 assets into a derivative project.
+
+## Optional Chinese retrieval
+
+[BAAI/bge-small-zh-v1.5](https://huggingface.co/BAAI/bge-small-zh-v1.5) (MIT) provides the encoder.
+The optional [Xenova ONNX conversion](https://huggingface.co/Xenova/bge-small-zh-v1.5)
+runs with ONNX Runtime, Tokenizers and NumPy. The package contains no model weights,
+tokenizer assets or third-party runtimes. See [deployment instructions](DEPLOYMENT.md).

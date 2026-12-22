@@ -1,8 +1,8 @@
 # Local Deployment
 
-## 0.7.1 试用与回退
+## 0.8.0 试用与回退
 
-先在仓外备份整个旧工作区。在副本上用新版 `scripts/assistant.py --workspace "副本" upgrade` 检查原版 0.6.0 或 0.7.0 的工具文件。预览通过且同意后加 `--confirm`。该操作仅替换副本里的 .tools 并留下 .tools-before-0.7.1。修改过的旧脚本、来源不明的目录和重复升级会被拒绝。旧目录中的手写 AGENTS.md 不会被改写，接续时优先读新版 .tools/FIRST_RUN.md。
+先在仓外备份整个旧工作区。在副本上用新版 `scripts/assistant.py --workspace "副本" upgrade` 检查原版 0.6.0、0.7.0 或 0.7.1 的工具文件。预览通过且同意后加 `--confirm`。该操作仅替换副本里的 .tools 并留下 .tools-before-0.8.0。修改过的旧脚本、来源不明的目录和重复升级会被拒绝。旧目录中的手写 AGENTS.md 不会被改写，接续时优先读新版 .tools/FIRST_RUN.md。
 
 回滚时优先重新打开升级前的完整工作区，保留新版新增稿另行核对。不要直接用旧版处理新版确认过的计划和 PDF 快照。对于已有的通用 Obsidian 主库或旧知识工作区，只能在单独位置初始化助理并使用 bind 建立只读关联。详见 [操作说明](FIRST_RUN.md)。
 
@@ -119,3 +119,24 @@ checkout and inspect the restored directory before restarting the host.
 ## Relationship to the ingest adapter
 
 The core reads v1 manifests produced by the companion obsidian-knowledge-ingest 0.4.0. Existing local exports work without installing a connector. The optional companion source bundle can be kept beside this checkout. Account connections and optional parsers stay opt-in. Use the primary FIRST_RUN.md and keep connector staging outside both repositories.
+
+## 可选的本地中文检索
+
+先试 [两篇练习](examples/创作记忆.md)。五篇以内直接让 AI 逐篇核对。需要更多查找方式时，在仓外单独的 Python 3.12 虚拟环境安装以下已试用组合。模型与依赖的首次准备需联网，查询过程只用本机 CPU。工具不会自动下载，不接受任意模型文件。
+
+~~~sh
+python -m pip install numpy==2.5.5 onnxruntime==1.32.0 tokenizers==0.22.2
+~~~
+
+在独立目录下保持下表的相对路径。从 [Xenova 的固定转换版本](https://huggingface.co/Xenova/bge-small-zh-v1.5/tree/75c43b069aac4d136ba6bc1122f995fedcfd2781) 获取。使用前工具逐个校验 SHA-256。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| [tokenizer.json](https://huggingface.co/Xenova/bge-small-zh-v1.5/resolve/75c43b069aac4d136ba6bc1122f995fedcfd2781/tokenizer.json) | `48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26` |
+| [onnx/model_quantized.onnx](https://huggingface.co/Xenova/bge-small-zh-v1.5/resolve/75c43b069aac4d136ba6bc1122f995fedcfd2781/onnx/model_quantized.onnx) | `15b717c382bcb518ba457b93ea6850ede7f4f1cd8937454aa06972366cd19bcc` |
+
+~~~sh
+python -B -X utf8 "我的助理/.tools/assistant.py" --workspace "我的助理" recall --project "摄影练习" --query "手不知道怎么放" --model-dir "本地模型目录"
+~~~
+
+工具按段落窗口计算相似度，短问题也核对句子，不维护持久向量索引。省略模型参数即可回到基础检索，使用过的私人资料无需再次导入。不同环境的分数可能有差异，请核对原文。

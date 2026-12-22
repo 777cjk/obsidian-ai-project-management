@@ -15,6 +15,8 @@ For a named matter run resume first. Check external, changed_refs, coverage, req
 
 For questions about changing views or revisiting a topic, compare an earlier claim, an observed response and a later correction with dated sources. Keep hypotheses separate. Check `truncated`, `documents_truncated`, and each hit's `omitted_lines` and `clipped_lines`. Follow the paging instructions in [FIRST_RUN.md](FIRST_RUN.md) before drawing conclusions. [Worked example](examples/旧题新答.md).
 
+For first-party creative work, follow the creative recall section of [FIRST_RUN.md](FIRST_RUN.md). Check the actual passage before answering. For up to five pieces always verify all with `recall --browse-page 1`, including when ranking returns no hits. Treat similarity as a suggestion. Separate draft, publication, dated metrics, confirmed observations and a proposed experiment. [Fictional exercise](examples/创作记忆.md).
+
 ## Operating Contract
 
 Treat one Obsidian project card as the canonical state source. Do not infer project status from chat history, filenames alone, generated candidates, or old reports.

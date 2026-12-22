@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 import continuity
+import creative_recall
 import ingest_bridge
 import vault_reader
 import knowledge_loop as loop
@@ -97,7 +98,8 @@ def install_tools(tools):
     src = Path(__file__).resolve().parent
     files = {}
     for name in ("assistant.py", "profile_scan.py", "knowledge_loop.py", "ingest_bridge.py",
-                 "vault_reader.py", "continuity.py", "FIRST_RUN.md", "VERSION"):
+                 "vault_reader.py", "continuity.py", "creative_recall.py", "local_bge.py",
+                 "FIRST_RUN.md", "VERSION"):
         origin = src / name
         if name in ("FIRST_RUN.md", "VERSION") and not origin.exists():
             origin = src.parent / name
@@ -123,8 +125,8 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.7.1"
-    if old == "0.7.0":
+    target = "0.8.0"
+    if old in ("0.7.0", "0.7.1"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
             "profile_scan.py": "e3c43aea9e170f8a211c12947dc5fb888decae46ec04627441b133ca17d0c76b",
@@ -137,8 +139,15 @@ def upgrade(args, base, vault, stage):
             "FIRST_RUN.md": "f24be8df4277c4f85e8249734bc97c768b47ce863ecf9182f08094cde5bab673",
             "VERSION": "967d9afb101346667166f2e76e81910bc190488d7d41d50ca0072e9d92f00e32",
         }
+        if old == "0.7.1":
+            expected.update({
+                "assistant.py": "7fe306c911e95b0563b59fad9331610d529a822df90205b2e0cab9a828996955",
+                "vault_reader.py": "5fd5fbbcda5bb903c44f15ff2a13e603f955733044618696e048995e389883df",
+                "FIRST_RUN.md": "aa7c419f2350c24cbcd0865c666740b34d121a6a5ad8b32ba753c466c639f324",
+                "VERSION": "902311c7bb38fa1658ff403def6158ee7378fe9d6e2e284fa1c38735c31bd30b",
+            })
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0 或 0.7.0，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0 或 0.7.1，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
@@ -657,7 +666,7 @@ def search(library, stage, project, terms, match_page=None, *, keyword=False):
     return hits, stale
 
 
-def resume(args, vault, stage):
+def resume(args, vault, stage, *, library=None):
     project = args.project
     cfg = links(stage).get(project, {})
     external = vault_reader.read_context(project=project, card=cfg.get("card"), legacy=cfg.get("legacy"))
@@ -667,7 +676,8 @@ def resume(args, vault, stage):
     names = [project, *cfg.get("alias", [])]
     if master:
         names.append(master["name"])
-    library = current(stage)
+    if library is None:
+        library = current(stage)
     query = getattr(args, "query", None)
     match_page = getattr(args, "match_page", None)
     if match_page is not None and match_page < 1:
@@ -1034,11 +1044,14 @@ def main():
     r = cmds.add_parser("resume")
     r.add_argument("--match-page", type=int, help="按原文顺序逐份读取命中行，从第 1 页开始，每页 5 行")
     b = cmds.add_parser("brief")
-    for reader in (r, b):
+    c = cmds.add_parser("recall", help="按问题回查本事项的创作导出，省略问题时提示一项复盘")
+    c.add_argument("--browse-page", type=int, help="按页复核本事项作品，页码从 1 起")
+    c.add_argument("--model-dir", help="可选本地中文 BGE 模型目录")
+    for reader, limit in ((r, 3), (b, 10), (c, None)):
         reader.add_argument("--query")
-        reader.add_argument("--limit", type=int, choices=range(1, 11), default=3 if reader is r else 10)
+        reader.add_argument("--limit", type=int, choices=range(1, 11), default=limit)
     s = cmds.add_parser("save")
-    for sub in (r, s, b):
+    for sub in (r, s, b, c):
         sub.add_argument("--project", required=True)
         sub.add_argument("--kind")
     for opt in ("artifact", "result", "next", "evidence"):
@@ -1053,6 +1066,12 @@ def main():
         args.project = canonical(stage, args.project)
     if args.command == "resume":
         result = resume(args, vault, stage)
+    elif args.command == "recall":
+        # Reuse the full evidence and drift checks independently of the wording of this query.
+        scoped = {k: v for k, v in current(stage).items() if v.get("project") == args.project}
+        reader = argparse.Namespace(project=args.project, kind=args.kind, limit=1)
+        context = resume(reader, vault, stage, library=scoped)
+        result = creative_recall.recall(args, scoped, stage, local, status, context)
     else:
         lock = local(base, ".writing")
         try:

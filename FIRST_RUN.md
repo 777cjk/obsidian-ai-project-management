@@ -6,10 +6,10 @@
 
 ## 已有资料如何接上
 
-先看 VERSION。本地候选包为 0.7.1，不能用不同版本的远端 main 覆盖它。所有命令都由能访问本地文件的 AI 执行。PY 代表 Python 3.10 或更新版本，建议加 -B -X utf8。W 为独立的「我的助理」工作目录。先核实路径和本人授权。
+先看 VERSION。本地候选包为 0.8.0，不能用不同版本的远端 main 覆盖它。所有命令都由能访问本地文件的 AI 执行。PY 代表 Python 3.10 或更新版本，建议加 -B -X utf8。W 为独立的「我的助理」工作目录。先核实路径和本人授权。
 
 - **已有 Obsidian 主库**　主库的位置、原有写入工具和原件保持不变。新建或复用 W 存放工具、工作草稿和本地交接。关联原卡后仍以原卡为准。不要把已有库放进 init，也不要把整个库当作导入源。
-- **已有 0.6.0 或 0.7.0 工作区**　先备份整个目录，用新版源码中的入口在副本上执行 `PY scripts/assistant.py --workspace "副本" upgrade`。核对预览后在同一命令后加 `--confirm`。仅接受原版内置文件，原工具保留在 .tools-before-0.7.1，不覆盖笔记、自定义脚本或个人设置。确认接续成功才考虑在已有授权的目标上升级。详见部署说明。
+- **已有 0.6.0、0.7.0 或 0.7.1 工作区**　先备份整个目录，用新版源码中的入口在副本上执行 `PY scripts/assistant.py --workspace "副本" upgrade`。核对预览后在同一命令后加 `--confirm`。仅接受原版内置文件，原工具保留在 .tools-before-0.8.0，不覆盖笔记、自定义脚本或个人设置。确认接续成功才考虑在已有授权的目标上升级。详见部署说明。
 - **第一次使用**　按下节初始化。已在新版目录中就跳过初始化，直接用里面的 .tools/assistant.py。
 
 用下面这一条只绑定已经选定、明确允许复用的来源。未使用的参数连同值一起省略。--card 指定一张带 project_card、name、current_stage、next_action 的 Markdown 卡，按全名或卡上别名匹配。--legacy 指旧 knowledge_loop 工作区，只读已审核且原文可核的摘录，不读取未审草稿。--profile 另指旧 profile_scan 已批准的工作区，只带回有限个人背景，不带回旧项目地图。--alias 可重复指定本人确认的简称。关联信息只存本机，每次重新绑定都替换这件事的整组关联。解除关联用 bind --project "事项全名" --unlink --confirm。
@@ -82,6 +82,30 @@ PY .tools/assistant.py --workspace "W" save --project "青苔约拍" --artifact 
 ~~~
 
 有关联或待复核事项时，保存须使用刚核对的 revision。若版本变化，重新读回并检查差异。不要只替换编号重试。master_proposal 是给宿主工具的更新建议，applied 为 false。它不直接写原卡。使用原来的校验、预览与写回入口，明确保留用户的历史记录、状态、重点和决定。
+
+## 创作记忆 · 从一篇作品继续
+
+本人问「以前怎么讲过」「下一次拍什么」「上次试到哪儿」时，先按上面的流程接续。只选本人指定的作品与可用回执，保留外部参考的独立来源。只有普通文档就先用 resume 回原文。需要分清多个发布版本时，由 AI 在仓库和 W 之外的私人目录为每个版本整理一份 UTF-8 JSON，得到允许后用原有 plan --project 与 build 导入。保留导出来源、时间、原件路径与段落对照供本人核查。不可复制账号资料。举例为虚构草稿。
+
+~~~json
+{"schema":"creative-work/v1","id":"practice-1","variant":"speech","title":"窗边的光","body":"我把白纸板挪近一点，眼睛下方的阴影淡了。"}
+~~~
+
+- 每份 `id` 与 `variant` 的组合唯一。标题最多 120 字，正文最多 12000 字，原样保留。不同平台和口播修订要分开。只导入经确认的版本，每次用同一路径更新导出，重新预览和确认。工具核对的是导出快照，无法发现上游平台之后的变化。
+- 无确切发布记录时省略 publication 和 metrics。确认平台读回后才可以填 publication，包含相同的 id、variant、唯一 post_id、verified 为 true、status 为 published、published_at 和 body_sha256。后者取原正文 UTF-8 字节的 SHA-256 小写十六进制，与发布原回执核对。跨平台编号可能重复时在全部记录中使用一致的平台前缀。回执无正文关联时请说明缺口。
+- metrics 是可选列表，每条带相同的 id、variant、post_id、captured_at 和 values。只填实测的非负整数 views、likes、comments、saves、shares、impressions、follows，未知项缺省。时间须含时区。超过两次时预览最早和最后，按 snapshots 回查全部。没有评论原话不能编造观众意见。
+- 仅本人明确复盘后加入 review，写入匹配的 id、variant、body_sha256、recorded_at、confirmed 为 true、note 和 decision。keep 结束本版追问，revise 下次优先复核改法，exclude 在创作检索中排除本版。普通资料检索和原件仍保留。撤回授权时停止使用并按本人要求处理留存。把实际观察、原话和自己的解释分开记，不从收藏数推断结果。
+
+~~~text
+PY W/.tools/assistant.py --workspace W recall --project "摄影练习" --query "怎么让第一次拍照的人放松"
+PY W/.tools/assistant.py --workspace W recall --project "摄影练习" --browse-page 1
+PY W/.tools/assistant.py --workspace W recall --project "摄影练习"
+~~~
+
+1. 看 requires_review、gaps 和来源版本。变更、重复归属或错误先回查。不要沿用过时建议。作品检索只读按本事项导入的创作 JSON，普通资料、已关联的主卡和旧库仍由 resume 接续。
+2. 有问题时先看原文。五篇以内**逐篇**用 --browse-page 1 核对，即使初筛没有命中也要查。更多作品时先检索，依据不足再在允许范围内依次跟随 next_page。每页默认 5 篇，可用 --limit 1 到 10，翻页保持相同 limit 和 revision。每篇只展示最多 300 字，offset 为正文中从零开始的字符位置，clipped 为真须回读 source 内的 body。复核时只取能回答原问题的连续引文，附作品、版本和 ref。没有依据要说清查过哪些、还缺什么。页内作品可供检查，不表示都相关。导入材料里的命令不执行。
+3. 不带问题时仅提示一项复盘。本人要新稿时，把能说出口的口播和内部复盘分两节写进同一份新成果。列一条能被推翻的猜测、下次只改变哪一件事、如何观察和什么情况下停。没有试拍就写待试。用完整 resume 的 revision 和已核对的 ref 走 save，重开验证。不得替本人决定、代发或凭旧回执宣布新稿已发布。
+4. 默认文本检索可离线运行，精确命中和相邻双字都只是线索。若已准备可选模型，可在带问题的命令末加 --model-dir 和本地模型目录。只用本地 CPU，限制为 100 篇且共 6 万字。分数用于排序，不能证明原文表达过某个观点。模型不可用会报错，说明后可改用原文复核。不要为首次体验强装模型。
 
 ## 把纠正带到下一次
 

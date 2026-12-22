@@ -1,0 +1,28 @@
+{
+  "schema": "creative-work/v1",
+  "id": "thread-01",
+  "variant": "notes",
+  "title": "找线头的那一秒",
+  "body": "第一次试拍，她说手不知道放哪儿。我递给她一卷线，问她能不能帮我把松掉的那一段绕好。她低头去找线头，我拍下第一张。",
+  "publication": {
+    "id": "thread-01",
+    "variant": "notes",
+    "post_id": "fiction:310",
+    "verified": true,
+    "status": "published",
+    "published_at": "2026-03-01T15:00:00+08:00",
+    "body_sha256": "c3ac0a65979baaecba38a08e1810088d34e5fcfa8cc3dba43e8b839ea0c4691d"
+  },
+  "metrics": [
+    {
+      "id": "thread-01",
+      "variant": "notes",
+      "post_id": "fiction:310",
+      "captured_at": "2026-03-01T15:30:00+08:00",
+      "values": {
+        "views": 52,
+        "comments": 0
+      }
+    }
+  ]
+}
