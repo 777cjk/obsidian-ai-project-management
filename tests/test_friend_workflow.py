@@ -26,7 +26,7 @@ class FriendWorkflowTests(unittest.TestCase):
         (self.desktop / "未授权.md").write_text("默认目录中的青苔", encoding="utf-8")
         self.script = SCRIPT
 
-    def cli(self, *args, fail=False):
+    def cli(self, *args, fail=False, stdin=None):
         # Both POSIX and Windows home resolution must point at our fixture.
         result = subprocess.run(
             [
@@ -40,6 +40,7 @@ class FriendWorkflowTests(unittest.TestCase):
                 *map(str, args),
             ],
             cwd=self.root,
+            input=stdin,
             env=dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home), PYTHONPATH=""),
             capture_output=True,
             encoding="utf-8",
