@@ -214,6 +214,47 @@ def next_check(work):
     return "核对反馈时点，补一次带原话的实际观察。不能按历史计数推断受欢迎程度。"
 
 
+READ_SIZE = 5
+CHARS = 600
+
+
+def reading(eligible, page):
+    """A bounded primary-source reader, independent of keyword matches and model scores."""
+    start = (page - 1) * READ_SIZE
+    rows = []
+    count = 0
+    for work in sorted(eligible, key=lambda w: (w["id"], w["variant"])):
+        body = work["body"]
+        for offset in range(0, len(body), CHARS):
+            if start <= count < start + READ_SIZE:
+                rows.append({k: work[k] for k in ("id", "variant", "title", "ref")} | {
+                    "offset": offset, "text": body[offset:offset + CHARS], "length": len(body),
+                    "correction": work["review"],
+                })
+            count += 1
+    require(page == 1 or rows, "原文页码超出范围")
+    remaining = count - start - len(rows)
+    return dict(page=page, passages=rows, total=count, remaining=remaining,
+                next_page=page + 1 if remaining else None)
+
+
+def verify_quote(eligible, library, args):
+    require(args.ref and args.quote and args.quote.strip() and len(args.quote) <= CHARS,
+            "请同时提供带版本的 --ref 和不超过 600 字的连续正文 --quote")
+    matches = [w for w in eligible if w["ref"] == args.ref]
+    require(len(matches) == 1, "作品版本不可用，请在本事项重新检索")
+    work = matches[0]
+    data, _ = loop.read_text_file(Path(work["source"]))
+    require(loop.digest_bytes(data) == library[work["source"]]["sha"], "原件已变更，先刷新后再核对")
+    offset = work["body"].find(args.quote)
+    require(offset >= 0, "本版正文找不到这段连续原话，请检查出处和措辞")
+    return dict(ref=args.ref, quote=args.quote, offset=offset, id=work["id"], variant=work["variant"],
+                title=work["title"], source=work["source"], body_sha256=work["body_sha256"],
+                publication=work["publication"], review=work["review"], latest_snapshot=(
+                    work["metrics"][-1] if work["metrics"] else None),
+                rule="只核实这版正文含有原话。作者意图、实际结果与当前平台反馈须另行核对。")
+
+
 def recall(args, library, stage, local, status, context):
     query = args.query.strip() if args.query is not None else None
     require(query is None or (2 <= len(query) <= 300 and not scan.SECRET_LINE_RE.search(query)),
@@ -221,6 +262,14 @@ def recall(args, library, stage, local, status, context):
     require(not args.model_dir or query, "启用语义检索时请提供问题")
     page = args.browse_page
     require(page is None or (page > 0 and query is None), "复核页码从 1 起，不能与问题混用")
+    checking = args.ref is not None or args.quote is not None
+    continuing = args.read_page is not None
+    require(not (checking or continuing) or (query is None and page is None and args.limit is None),
+            "核对引文或续读原文时无需指定问题、条数或浏览页")
+    require(not (checking and continuing), "请分别续读或核对引文")
+    require(not continuing or args.read_page > 0, "原文页码从 1 起")
+    if checking or continuing or args.revision is not None:
+        require(args.revision == context["revision"], "缺少有效的 --revision 或资料已变化，请重新查询")
     works, gaps = read(library, args.project, stage, local, status)
     warnings = list(context["requires_review"])
     if context["task_conflicts"]:
@@ -228,6 +277,15 @@ def recall(args, library, stage, local, status, context):
     if gaps:
         warnings.append("部分作品未通过核对，请检查 gaps 和原始导出。")
     eligible = [w for w in works if (w["review"] or {}).get("decision") != "exclude"]
+    if checking or continuing:
+        require(not warnings, "资料存在未复核变化，先核对 resume 和 recall 提示，再重新查询")
+        result = dict(project=args.project, revision=context["revision"], requires_review=[])
+        if checking:
+            result["citation"] = verify_quote(eligible, library, args)
+        else:
+            result["reading"] = reading(eligible, args.read_page)
+        return result
+    originals = reading(eligible, 1) if query and not warnings else None
     if args.model_dir:
         require(sum(len(w["body"]) for w in eligible) <= 60000 and len(eligible) <= 100,
                 "本地语义试用限 100 篇、合计 6 万字，请缩小事项范围")
@@ -266,13 +324,16 @@ def recall(args, library, stage, local, status, context):
         raise ValueError("复核页码超出范围")
     if warnings:
         state = "review"
-    check = ("原文候选需逐字核对。小样本或依据不足时运行 recall --browse-page 1，"
-             "逐篇找可回答问题的原话。找不到就说明缺口。") if query else None
+    check = None
+    if query:
+        check = ("先处理 requires_review，再重新查询。" if warnings else
+                 "hits 只供排序，零命中也要读 reading.passages。按 next_page 和 revision 续读。"
+                 "仅引用能回答问题的原话，用 --ref、--quote 和 --revision 核对。未读完先说明范围。")
     return dict(project=args.project, revision=context["revision"], requires_review=warnings,
                 mode=mode,
                 works=len(works), excluded=len(works) - len(eligible), gaps=gaps[:10], gap_count=len(gaps),
                 hits=[w for _, w in ranked[start:start + limit]], total_matches=len(ranked),
                 truncated=len(ranked) > limit, page=page,
                 next_page=page + 1 if page and start + limit < len(ranked) else None,
-                status=state, verification=check,
+                status=state, verification=check, reading=originals,
                 rule="仅查本事项创作导出。线索需回查正文，缺依据就说明缺口。未标发布代表未知。历史指标不代表当前反馈。")

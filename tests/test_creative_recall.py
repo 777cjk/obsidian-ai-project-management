@@ -166,3 +166,67 @@ class CreativeTests(unittest.TestCase):
         reply = self.ask()
         self.assertEqual(reply["status"], "review")
         self.assertIsNone(reply["hits"][0]["next_check"])
+
+    def test_question_returns_separate_originals_even_if_ranking_is_empty(self):
+        self.write(published())
+        self.write(review(piece("private", body="别显示这段"), "exclude"), "撤回")
+        self.build(*self.project)
+        reply = self.ask("--query", "拍照时双手放哪儿")
+        self.assertFalse(reply["hits"])
+        self.assertEqual(reply["status"], "insufficient")
+        self.assertNotIn("别显示这段", str(reply))
+        page = reply["reading"]
+        self.assertEqual((page["total"], page["remaining"], page["next_page"]), (1, 0, None))
+        first, = page["passages"]
+        self.assertEqual(first["text"], piece()["body"])
+        cite = ["--ref", first["ref"], "--revision", reply["revision"]]
+        verified = self.ask(*cite, "--quote", "黄伞放在门口")["citation"]
+        self.assertEqual(verified["offset"], first["text"].index("黄伞"))
+        self.assertEqual(verified["latest_snapshot"]["values"]["views"], 49)
+        self.assertEqual(verified["publication"]["post_id"], "notes:123")
+        for invalid in ["", "黄伞放在窗边", piece()["title"], "她把…停下来"]:
+            self.ask(*cite, "--quote", invalid, fail=True)
+        self.ask("--quote", "黄伞", "--ref", first["ref"], fail=True)
+        self.cli("recall", "--project", "另一个项目", *cite, "--quote", "黄伞", fail=True)
+
+    def test_versioned_pages_cover_later_works_and_long_text(self):
+        for i in range(6):
+            self.write(piece(str(i)), str(i))
+        long_body = "甲" * 597 + "窗帘后有一只猫。" + "乙" * 1000
+        long_path = self.write(review(piece("z", body=long_body), "revise"), "长文")
+        self.build(*self.project)
+        q = self.ask("--query", "窗口的动物", "--limit", 1)
+        page = q["reading"]
+        self.assertEqual(len(page["passages"]), 5)
+        self.assertEqual(page["remaining"], 4)
+        version = ["--revision", q["revision"]]
+        lookup = ["--read-page", 2, *version]
+        with_more = self.ask(*lookup)["reading"]
+        self.assertEqual(with_more["remaining"], 0)
+        rows = [r for r in with_more["passages"] if r["id"] == "z"]
+        self.assertEqual([r["offset"] for r in rows], [0, 600, 1200])
+        self.assertEqual("".join(r["text"] for r in rows), long_body)
+        self.assertEqual(rows[0]["correction"]["decision"], "revise")
+        cite = ["--ref", rows[0]["ref"], "--quote", "窗帘后有一只猫。", *version]
+        self.assertEqual(self.ask(*cite)["citation"]["offset"], 597)
+        self.ask("--read-page", 3, *version, fail=True)
+        self.ask("--read-page", 2, fail=True)
+        self.ask(*lookup, "--query", "黄伞", fail=True)
+        long_path.write_text("{}", encoding="utf-8")
+        self.assertIsNone(self.ask("--query", "黄伞")["reading"])
+        self.ask(*lookup, fail=True)
+        self.ask(*cite, fail=True)
+
+    def test_quote_in_another_work_or_unchanged_stamp_is_not_accepted(self):
+        import os
+        self.write(piece())
+        source = self.write(piece("tree", body="树叶落在门口。"), "树")
+        self.build(*self.project)
+        q = self.ask("--query", "树叶")
+        ref = q["hits"][0]["ref"]
+        args = ["--ref", ref, "--revision", q["revision"]]
+        self.ask(*args, "--quote", "黄伞", fail=True)
+        meta = source.stat()
+        source.write_bytes(source.read_bytes().replace("树叶".encode(), "梅花".encode()))
+        os.utime(source, ns=(meta.st_atime_ns, meta.st_mtime_ns))
+        self.ask(*args, "--quote", "树叶", fail=True)

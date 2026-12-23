@@ -1,8 +1,8 @@
 # Local Deployment
 
-## 0.8.1 试用与回退
+## 0.8.2 试用与回退
 
-先在仓外备份整个旧工作区。在副本上用新版 `scripts/assistant.py --workspace "副本" upgrade` 检查原版 0.6.0、0.7.0、0.7.1 或 0.8.0 的工具文件。预览通过且同意后加 `--confirm`。该操作仅替换副本里的 .tools 并留下 .tools-before-0.8.1。修改过的旧脚本、来源不明的目录和重复升级会被拒绝。旧目录中的手写 AGENTS.md 不会被改写，接续时优先读新版 .tools/FIRST_RUN.md。
+先在仓外备份整个旧工作区。在副本上用新版 `scripts/assistant.py --workspace "副本" upgrade` 检查原版 0.6.0、0.7.0、0.7.1、0.8.0 或 0.8.1 的工具文件。预览通过且同意后加 `--confirm`。该操作仅替换副本里的 .tools 并留下 .tools-before-0.8.2。修改过的旧脚本、来源不明的目录和重复升级会被拒绝。旧目录中的手写 AGENTS.md 不会被改写，接续时优先读新版 .tools/FIRST_RUN.md。
 
 回滚时优先重新打开升级前的完整工作区，保留新版新增稿另行核对。不要直接用旧版处理新版确认过的计划和 PDF 快照。对于已有的通用 Obsidian 主库或旧知识工作区，只能在单独位置初始化助理并使用 bind 建立只读关联。详见 [操作说明](FIRST_RUN.md)。
 
