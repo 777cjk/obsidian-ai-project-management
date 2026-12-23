@@ -13,6 +13,8 @@ For personal deployment or “帮我整理电脑资料、建立个人助理”, 
 
 For a named matter run resume first. Check external, changed_refs, coverage, requires_review and task_conflicts before recommending an action. Re-preview changed sources using plan --project NAME --refresh. When a companion manifest is supplied, use plan --manifest FILE --root AUTHORIZED_ROOT --project NAME. Only run build on a confirmed preview. Use a new filename for revised drafts and pass the reviewed revision back to save. On drift, read again. Never treat a suggested draft, host update proposal or a saved file as sent or approved.
 
+For WeChat questions, use `wechat` to preview explicitly chosen exports and confirm only the approved scope. Use `resume --query` to check messages, their surrounding context and later corrections separately from personal works. Check wechat.unavailable and wechat.next_page. Keep private excerpts local. Never infer consent or identity from a chat. [Instructions](FIRST_RUN.md#从微信核对约定).
+
 For questions about changing views or revisiting a topic, compare an earlier claim, an observed response and a later correction with dated sources. Keep hypotheses separate. Check `truncated`, `documents_truncated`, and each hit's `omitted_lines` and `clipped_lines`. Follow the paging instructions in [FIRST_RUN.md](FIRST_RUN.md) before drawing conclusions. [Worked example](examples/旧题新答.md).
 
 When resuming creative work, check the unfiltered `resume` result. Only present the single current `today.item` if supported. Respect deferrals, completed work and source conflicts. Keep public excerpts separate from personal evidence. Record a response only when explicitly given. See [the workflow](FIRST_RUN.md#接续时只提一件事).
