@@ -48,8 +48,9 @@ class MomentsCandidateTests(unittest.TestCase):
             candidate = (output / "朋友圈-来源候选.md").read_text(encoding="utf-8")
             self.assertIn("在上海拍了一组人像", candidate)
             self.assertNotIn("周末去看展", candidate)
-            self.assertEqual((output.stat().st_mode & 0o777), 0o700)
-            self.assertEqual((output / "manifest.json").stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":
+                self.assertEqual((output.stat().st_mode & 0o777), 0o700)
+                self.assertEqual((output / "manifest.json").stat().st_mode & 0o777, 0o600)
 
     def test_include_nonself_and_jsonl_input(self):
         records = [

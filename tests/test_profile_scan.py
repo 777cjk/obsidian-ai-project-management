@@ -1,5 +1,6 @@
 import json
 import hashlib
+import os
 import subprocess
 import sys
 import tempfile
@@ -67,7 +68,7 @@ class ProfileScanTests(unittest.TestCase):
         return home, workspace
 
     def test_plan_is_preview_only_and_excludes_sensitive_paths(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == "nt" else None) as temp:
             root = Path(temp)
             home, workspace = self._fixture(root)
             result = self._run("plan", "--workspace", str(workspace), "--home", str(home))
@@ -85,7 +86,7 @@ class ProfileScanTests(unittest.TestCase):
             self.assertNotIn(str(home / "Documents" / ".ssh" / "id_rsa"), selected_paths)
 
     def test_plan_stops_at_discovery_budget(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == "nt" else None) as temp:
             root = Path(temp)
             home, workspace = self._fixture(root)
             result = self._json(
@@ -104,7 +105,7 @@ class ProfileScanTests(unittest.TestCase):
             self.assertEqual(result["counts"]["selected"], 1)
 
     def test_collect_rejects_tampered_selection_budget(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == "nt" else None) as temp:
             root = Path(temp)
             home, workspace = self._fixture(root)
             self._json(
@@ -146,7 +147,7 @@ class ProfileScanTests(unittest.TestCase):
             self.assertFalse((workspace / "manifest.json").exists())
 
     def test_collect_rejects_directory_root_replaced_by_symlink(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == "nt" else None) as temp:
             root = Path(temp)
             home, workspace = self._fixture(root)
             self._json(self._run("plan", "--workspace", str(workspace), "--home", str(home)))
@@ -173,7 +174,7 @@ class ProfileScanTests(unittest.TestCase):
             self.assertFalse(any("OUTSIDE" in text for text in text_raw))
 
     def test_collect_requires_scope_confirmation_and_builds_profile_candidates(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == "nt" else None) as temp:
             root = Path(temp)
             home, workspace = self._fixture(root)
             originals = {
@@ -292,7 +293,7 @@ class ProfileScanTests(unittest.TestCase):
             self.assertNotIn("Approved Personal Context", agents.read_text(encoding="utf-8"))
 
     def test_collect_skips_secret_like_content_even_when_filename_is_generic(self):
-        with tempfile.TemporaryDirectory() as temp:
+        with tempfile.TemporaryDirectory(dir=Path.home() if os.name == "nt" else None) as temp:
             home, workspace = self._fixture(Path(temp))
             secret_file = home / "Documents" / "meeting-notes.md"
             secret_file.write_text("# notes\napi_key: sk-live-example\n", encoding="utf-8")

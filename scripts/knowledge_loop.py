@@ -58,6 +58,11 @@ def digest_text(text: str) -> str:
     return digest_bytes(text.encode("utf-8"))
 
 
+def portable_relative(path: Path, root: Path) -> str:
+    """Store workspace-relative paths with stable POSIX separators everywhere."""
+    return path.relative_to(root).as_posix()
+
+
 def atomic_write(path: Path, data: bytes, mode: int = 0o600) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
@@ -806,8 +811,8 @@ def ingest(args: argparse.Namespace) -> dict[str, Any]:
             "source_hash": source_hash,
             "size_bytes": len(raw),
             "captured_at": utc_now(),
-            "raw_path": str(raw_path.relative_to(workspace)),
-            "candidate_path": str(relative_candidate),
+            "raw_path": portable_relative(raw_path, workspace),
+            "candidate_path": relative_candidate.as_posix(),
             "knowledge_path": None,
             "review_status": "unreviewed",
             "record_status": "active",
@@ -832,7 +837,7 @@ def ingest(args: argparse.Namespace) -> dict[str, Any]:
                 raise ValueError(f"拒绝覆盖已有候选：{candidate_path}")
         else:
             atomic_write(candidate_path, candidate_markdown(entry, text).encode("utf-8"))
-        candidate_paths.add(str(relative_candidate))
+        candidate_paths.add(relative_candidate.as_posix())
         manifest["entries"] = [item for item in manifest["entries"] if item["source_id"] != source_id]
         manifest["entries"].append(entry)
         current_by_identity[identity] = entry
@@ -1035,7 +1040,7 @@ def query(args: argparse.Namespace) -> dict[str, Any]:
             f"scope: {quote(receipt['scope'])}",
             "retrieval_modes:",
             "  - keyword",
-            f"json_receipt: {quote(str(receipt_rel))}",
+            f"json_receipt: {quote(receipt_rel.as_posix())}",
             "---",
             "",
             "# Query Receipt",
@@ -1056,7 +1061,7 @@ def query(args: argparse.Namespace) -> dict[str, Any]:
         ]
     )
     atomic_write(receipt_md, markdown.encode("utf-8"))
-    return {"workspace": str(workspace), "query": args.query, "results": results, "receipt": str(receipt_rel), "next": "record-result"}
+    return {"workspace": str(workspace), "query": args.query, "results": results, "receipt": receipt_rel.as_posix(), "next": "record-result"}
 
 
 def record_result(args: argparse.Namespace) -> dict[str, Any]:
@@ -1138,7 +1143,7 @@ def record_result(args: argparse.Namespace) -> dict[str, Any]:
         )
         atomic_write(markdown_path, markdown.encode("utf-8"))
     atomic_json(receipt_path, receipt)
-    return {"receipt": str(receipt_path.relative_to(workspace)), "application": receipt["application"], "human_usefulness": receipt["human_usefulness"]}
+    return {"receipt": portable_relative(receipt_path, workspace), "application": receipt["application"], "human_usefulness": receipt["human_usefulness"]}
 
 
 def parser() -> argparse.ArgumentParser:

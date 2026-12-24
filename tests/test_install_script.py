@@ -15,7 +15,10 @@ class InstallScriptTests(unittest.TestCase):
         source = root / "source"
         scripts = source / "scripts"
         scripts.mkdir(parents=True)
-        shutil.copy2(ROOT / "scripts/install.sh", scripts / "install.sh")
+        if os.name == "nt":
+            shutil.copy2(ROOT / "scripts/install.ps1", scripts / "install.ps1")
+        else:
+            shutil.copy2(ROOT / "scripts/install.sh", scripts / "install.sh")
 
         verify = scripts / "verify.sh"
         verify.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
@@ -28,8 +31,25 @@ class InstallScriptTests(unittest.TestCase):
     def _run(self, source: Path, target: Path, *args: str):
         env = os.environ.copy()
         env["PYTHON_BIN"] = sys.executable
+        if os.name == "nt":
+            shell = shutil.which("pwsh") or shutil.which("powershell")
+            self.assertIsNotNone(shell, "PowerShell is required on Windows")
+            command = [
+                shell,
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(source / "scripts/install.ps1"),
+                "-Target",
+                str(target),
+                "-SkipVerify",
+            ]
+            command.extend("-Replace" if arg == "--replace" else arg for arg in args)
+        else:
+            command = [str(source / "scripts/install.sh"), "--target", str(target), *args]
         return subprocess.run(
-            [str(source / "scripts/install.sh"), "--target", str(target), *args],
+            command,
             check=False,
             capture_output=True,
             text=True,

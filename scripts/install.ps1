@@ -10,14 +10,19 @@ $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $TargetPath = [System.IO.Path]::GetFullPath($Target)
 
+function Stop-Install([string]$Message, [int]$Code) {
+    [Console]::Error.WriteLine($Message)
+    exit $Code
+}
+
 if ($TargetPath -eq $Root -or $TargetPath.StartsWith($Root.TrimEnd("\") + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "Target must be outside the source checkout: $TargetPath"
+    Stop-Install "Target must be outside the source checkout: $TargetPath" 2
 }
 if ((Test-Path -LiteralPath $TargetPath) -and -not (Test-Path -LiteralPath $TargetPath -PathType Container)) {
-    throw "Target exists and is not a directory: $TargetPath"
+    Stop-Install "Target exists and is not a directory: $TargetPath" 2
 }
 if ((Test-Path -LiteralPath $TargetPath) -and -not $Replace) {
-    throw "Target exists. Re-run with -Replace to keep a timestamped backup: $TargetPath"
+    Stop-Install "Target exists. Re-run with -Replace to keep a timestamped backup: $TargetPath" 3
 }
 
 $Verify = Join-Path $PSScriptRoot "verify.ps1"
