@@ -35,7 +35,8 @@ if ([string]::IsNullOrWhiteSpace($Workspace)) {
     $Workspace = Join-Path $HOME "我的助理"
 }
 $WorkspacePath = [System.IO.Path]::GetFullPath($Workspace)
-if ($WorkspacePath -eq $Root -or $WorkspacePath.StartsWith($Root.TrimEnd("\") + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
+$RootPrefix = $Root.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+if ($WorkspacePath -eq $Root -or $WorkspacePath.StartsWith($RootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "Workspace must be outside the source checkout: $WorkspacePath"
 }
 
