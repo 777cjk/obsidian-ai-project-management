@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Workspace = "",
     [ValidateSet("auto", "none", "codex", "claude")]
