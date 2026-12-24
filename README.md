@@ -37,6 +37,10 @@
 
 [AI 操作指南](FIRST_RUN.md) · [虚构约拍示例](examples/README.md) · [部署与回退](DEPLOYMENT.md) · [版本记录](RELEASE.md)
 
+**Windows**　仓库提供 `scripts/verify.ps1` 和 `scripts/install.ps1`，可在
+PowerShell 中完成验证和安装，不需要 Git Bash 或 WSL。详见
+[Windows 部署](DEPLOYMENT.md#windows-powershell)。
+
 ---
 
 # Obsidian AI Project Management

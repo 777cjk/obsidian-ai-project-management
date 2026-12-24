@@ -37,6 +37,41 @@ installation, start a new agent session and ask it explicitly to use
 `obsidian-ai-project-management`. The installer does not modify host settings
 or restart an active agent.
 
+### Windows PowerShell
+
+Windows users can use the PowerShell entry points without Git Bash or WSL. The
+package still uses the same Python code and keeps the original files outside
+the installed skill directory.
+
+```powershell
+git clone --branch main https://github.com/777cjk/obsidian-ai-project-management.git
+Set-Location obsidian-ai-project-management
+py -3 --version
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+& .\scripts\verify.ps1
+& .\scripts\install.ps1 -Target "$HOME\.codex\skills\obsidian-ai-project-management"
+```
+
+The execution-policy change lasts only for the current PowerShell window. It
+does not change the computer's persistent policy.
+
+If the friend uses Claude Code, replace the target with
+`"$HOME\.claude\skills\obsidian-ai-project-management"`. The install script
+refuses to overwrite an existing target unless `-Replace` is supplied. It
+moves the previous copy into a timestamped `.backups` folder before replacing
+it.
+
+For a first private workspace, use the Python entry directly from PowerShell:
+
+```powershell
+$work = Join-Path $HOME "我的助理"
+py -3 .\scripts\assistant.py --workspace $work init
+```
+
+Then open the workspace with a desktop AI that can read local files and follow
+[FIRST_RUN.md](FIRST_RUN.md). The first run must show the proposed source scope
+before collecting personal documents.
+
 ## Verify a checkout
 
 ```bash
