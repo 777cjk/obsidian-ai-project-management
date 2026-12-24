@@ -69,3 +69,8 @@ jobs:
           if (-not (Test-Path (Join-Path $target "SKILL.md"))) {
             throw "PowerShell installation did not produce SKILL.md"
           }
+          $workspace = Join-Path $env:RUNNER_TEMP "friend-assistant-workspace"
+          .\setup-windows.cmd -AgentHost none -Workspace $workspace -SkipVerify
+          if (-not (Test-Path (Join-Path $workspace ".assistant-home"))) {
+            throw "Windows setup did not create the assistant workspace"
+          }

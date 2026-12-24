@@ -72,6 +72,17 @@ Then open the workspace with a desktop AI that can read local files and follow
 [FIRST_RUN.md](FIRST_RUN.md). The first run must show the proposed source scope
 before collecting personal documents.
 
+For a single Windows setup entry, run this from the repository root:
+
+```powershell
+.\setup-windows.cmd -AgentHost auto
+```
+
+The entry checks Python, verifies the package, creates `我的助理` outside the
+checkout, and prints the next local-file AI step. Add `-InstallSkill` when the
+friend already has Codex or Claude installed and wants the Skill copied into
+that host. The script never logs the user in or grants desktop file permissions.
+
 ## Verify a checkout
 
 ```bash

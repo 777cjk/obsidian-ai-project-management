@@ -41,6 +41,9 @@
 PowerShell 中完成验证和安装，不需要 Git Bash 或 WSL。详见
 [Windows 部署](DEPLOYMENT.md#windows-powershell)。
 
+想让桌面 AI 负责首次配置时，可直接使用仓库根目录的
+`setup-windows.cmd`。完整提示词见 [Windows 首次部署提示词](WINDOWS_SETUP_PROMPT.md)。
+
 ---
 
 # Obsidian AI Project Management
