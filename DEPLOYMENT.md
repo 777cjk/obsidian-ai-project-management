@@ -39,49 +39,23 @@ or restart an active agent.
 
 ### Windows PowerShell
 
-Windows users can use the PowerShell entry points without Git Bash or WSL. The
-package still uses the same Python code and keeps the original files outside
-the installed skill directory.
+首次使用可以直接把 [配置提示词](WINDOWS_SETUP_PROMPT.md) 发给有本机权限的桌面 AI。让它从 [仓库](https://github.com/777cjk/obsidian-ai-project-management) 下载干净源码或 [ZIP](https://github.com/777cjk/obsidian-ai-project-management/archive/refs/heads/main.zip)，解压到短路径，用 Windows PowerShell 在仓库根目录执行以下命令。
 
 ```powershell
-git clone --branch main https://github.com/777cjk/obsidian-ai-project-management.git
-Set-Location obsidian-ai-project-management
-py -3 --version
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-& .\scripts\verify.ps1
-& .\scripts\install.ps1 -Target "$HOME\.codex\skills\obsidian-ai-project-management"
+.\setup-windows.cmd -AgentHost auto -InstallSkill
 ```
 
-The execution-policy change lasts only for the current PowerShell window. It
-does not change the computer's persistent policy.
+- 入口会实测 Python 3.10+，按顺序查找 `python.exe`、`py.exe -3`、`python3.exe`。缺少解释器时按提示使用 [Python 官网](https://www.python.org/downloads/windows/)，安装后重新打开终端。只用标准库，不要求 Git、WSL、管理员权限或 API 密钥。
+- 默认执行包检查，调用 `init` 校验或创建用户目录下的「我的助理」，检查首页、说明文件以及内置命令能否启动。它不会自行导入私人资料。全套开发测试单独运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify.ps1`，执行策略仅限该进程。
+- 命令中带 `-InstallSkill` 才安装技能。只检测到一种客户端目录时自动选择。两种都存在时将 `auto` 改为当前的 `codex` 或 `claude`，否则只准备工作区。无宿主或只想用工作区时运行 `.\setup-windows.cmd -AgentHost none`。直接双击也只准备工作区，结束时按任意键关闭窗口。
+- Codex 参考[官方目录](https://developers.openai.com/codex/skills/)，新装放在用户目录的 `.agents\skills`，已有旧位置的同名技能时沿用原目录。Claude Code 使用 `.claude\skills`。检测也兼容 `CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。安装后在对应客户端新开会话，检查是否能找到 `obsidian-ai-project-management`。文件校验通过只代表已落盘。
+- AI 打开整个工作区，先读 `AGENTS.md` 和 `.tools\FIRST_RUN.md`。Obsidian 只打开其中的「我的知识库」。首页是「从这里开始.md」。先用一件事试出成果，再在同目录新对话里说「继续」加事项名，核对成果和待办。
 
-If the friend uses Claude Code, replace the target with
-`"$HOME\.claude\skills\obsidian-ai-project-management"`. The install script
-refuses to overwrite an existing target unless `-Replace` is supplied. It
-moves the previous copy into a timestamped `.backups` folder before replacing
-it.
+**重复运行和恢复**
 
-For a first private workspace, use the Python entry directly from PowerShell:
+相同安装内容复用。不会重写手改笔记。已有普通文件夹、标记异常、关键目录缺失或工具版本冲突时，请保留旧库，先备份核对。确需独立新库时可追加 `-Workspace "D:\工作资料\我的助理"`，使用仓库外的空目录。旧版升级请看本页开头，勿把现有 Obsidian 库传给初始化。
 
-```powershell
-$work = Join-Path $HOME "我的助理"
-py -3 .\scripts\assistant.py --workspace $work init
-```
-
-Then open the workspace with a desktop AI that can read local files and follow
-[FIRST_RUN.md](FIRST_RUN.md). The first run must show the proposed source scope
-before collecting personal documents.
-
-For a single Windows setup entry, run this from the repository root:
-
-```powershell
-.\setup-windows.cmd -AgentHost auto
-```
-
-The entry checks Python, verifies the package, creates `我的助理` outside the
-checkout, and prints the next local-file AI step. Add `-InstallSkill` when the
-friend already has Codex or Claude installed and wants the Skill copied into
-that host. The script never logs the user in or grants desktop file permissions.
+同名技能内容不同时保留原件并退出，已成功准备的工作区仍可使用。确认要替换后，才在明确指定客户端的安装命令后加 `-ReplaceSkill`。旧版归档到技能目录旁的 `.obsidian-ai-project-management.backups`，新目录未就位时会尝试恢复旧目录。手动回退请先移开新版，再从备份还原目标目录。工作区和来源资料无需移动。
 
 ## Verify a checkout
 

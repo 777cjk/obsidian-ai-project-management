@@ -2,27 +2,18 @@
 param()
 
 $ErrorActionPreference = "Stop"
-$Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+. (Join-Path $PSScriptRoot "windows-python.ps1")
+$runtime = Find-AssistantPython
 
-$Py = Get-Command py -ErrorAction SilentlyContinue
-if ($null -ne $Py) {
-    $PyArgs = @("-3")
-} else {
-    $Py = Get-Command python -ErrorAction SilentlyContinue
-    if ($null -eq $Py) {
-        throw "Python 3.10 or newer is required. Install it from https://www.python.org/downloads/windows/"
-    }
-    $PyArgs = @()
-}
-
-& $Py.Source @PyArgs (Join-Path $Root "scripts\verify.py") $Root
-if ($LASTEXITCODE -ne 0) { throw "Package verification failed" }
-
-Push-Location $Root
+Invoke-AssistantPython $runtime @((Join-Path $PSScriptRoot "verify.py"), $Root)
+$oldUtf8 = $env:PYTHONUTF8
+Push-Location -LiteralPath $Root
 try {
-    & $Py.Source @PyArgs -m unittest discover -s tests -v
-    if ($LASTEXITCODE -ne 0) { throw "Python test suite failed" }
+    $env:PYTHONUTF8 = "1"
+    Invoke-AssistantPython $runtime @("-m", "unittest", "discover", "-s", "tests", "-v")
 } finally {
+    $env:PYTHONUTF8 = $oldUtf8
     Pop-Location
 }
 

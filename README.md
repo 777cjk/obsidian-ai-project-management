@@ -14,9 +14,11 @@
 
 **第一次用电脑里的 AI？** 先安装并登录能读写本机文件的桌面 AI，例如 [ChatGPT 桌面端](https://chatgpt.com/download/)。选择能处理本地文件的模式。如果只能在网页聊天，先让它帮你找本地工作入口。[Obsidian](https://obsidian.md/download) 可以稍后安装。
 
-**把下面这段发给 AI**
+**Windows 首次配置**　把 [这段提示词](WINDOWS_SETUP_PROMPT.md) 发给能在本机执行命令的 AI。它会下载仓库、检查 Python 并创建「我的助理」。能确定客户端时还可安装技能。无需 Git Bash 或 WSL。[选项与故障处理](DEPLOYMENT.md#windows-powershell)
 
-> 请用这份文件夹里的 FIRST_RUN.md 帮我接上个人 AI 助理 0.10.0。先查版本和已有工作区。选我正在做的一件事，已有库只关联我指定的卡片。先让我看到要读的资料范围，得到同意再整理。做一份能直接用的草稿，告诉我依据和下一步。保留原件，不发送、不付费。
+**已有源码或工作区时发给 AI**
+
+> 请按工作区内的 .tools/FIRST_RUN.md 或源码根目录的 FIRST_RUN.md 帮我接上个人 AI 助理 0.10.0。先查版本和已有工作区。选我正在做的一件事，已有库只关联我指定的卡片。先让我看到要读的资料范围，得到同意再整理。做一份能直接用的草稿，告诉我依据和下一步。保留原件，不发送、不付费。
 
 [首次使用](FIRST_RUN.md) · [已有库与旧版升级](FIRST_RUN.md#已有资料如何接上) · [查看改期演练](examples/接续演练.md)
 
@@ -36,13 +38,6 @@
 **资料与费用**　 脚本只在本地处理，私库和原件快照留在你的电脑。桌面 AI 可能把交给它的内容传给所用模型，请先选择允许处理的材料。脚本不需要 API 密钥。小样本可直接请桌面 AI 核对原文。换说法初筛可选本机中文 BGE，需单独准备模型和依赖。模型、账号或第三方服务的费用由你使用的工具决定。自动批量整理需要 Python 3.10+，没有时可先用文件工具完成一件事。支持 UTF-8 文本及 DOCX、XLSX、PPTX 的可提取文字。文字型 PDF 可选用本地 pypdf，默认关闭。图片、扫描页和影音需要另外取得可读文本。
 
 [AI 操作指南](FIRST_RUN.md) · [虚构约拍示例](examples/README.md) · [部署与回退](DEPLOYMENT.md) · [版本记录](RELEASE.md)
-
-**Windows**　仓库提供 `scripts/verify.ps1` 和 `scripts/install.ps1`，可在
-PowerShell 中完成验证和安装，不需要 Git Bash 或 WSL。详见
-[Windows 部署](DEPLOYMENT.md#windows-powershell)。
-
-想让桌面 AI 负责首次配置时，可直接使用仓库根目录的
-`setup-windows.cmd`。完整提示词见 [Windows 首次部署提示词](WINDOWS_SETUP_PROMPT.md)。
 
 ---
 

@@ -9,82 +9,100 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+. (Join-Path $PSScriptRoot "windows-python.ps1")
+$UserRoot = $env:USERPROFILE
+if (-not $UserRoot) { throw "无法确定当前用户目录 USERPROFILE。" }
+if (-not $Workspace) { $Workspace = Join-Path $UserRoot "我的助理" }
+$WorkspacePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Workspace)
+if ($ReplaceSkill -and (-not $InstallSkill -or $AgentHost -in @("auto", "none"))) {
+    throw "替换须同时指定 -InstallSkill 和 -AgentHost codex 或 claude。"
+}
+if ($InstallSkill -and $AgentHost -eq "none") { throw "-AgentHost none 与 -InstallSkill 不能同时使用。" }
 
-function Invoke-Checked([string]$CommandPath, [string[]]$Arguments) {
-    & $CommandPath @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "Command failed with exit code ${LASTEXITCODE}: $CommandPath"
+function Resolve-SkillTarget {
+    $codex = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $UserRoot ".codex" }
+    $claude = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $UserRoot ".claude" }
+    $hasCodex = Test-Path -LiteralPath $codex -PathType Container
+    $hasClaude = Test-Path -LiteralPath $claude -PathType Container
+    $selected = $AgentHost
+    if ($selected -eq "auto") {
+        if ($hasCodex -and $hasClaude) {
+            Write-Warning "检测到两个客户端。暂用独立工作区，按当前客户端指定 -AgentHost codex 或 claude 后重跑可安装技能。"
+            return
+        }
+        if (-not ($hasCodex -or $hasClaude)) {
+            Write-Host "没有检测到客户端目录，使用独立工作区。"
+            return
+        }
+        $selected = if ($hasCodex) { "codex" } else { "claude" }
+    }
+    $relative = "skills\obsidian-ai-project-management"
+    if ($selected -eq "claude") {
+        if (-not $hasClaude) { throw "没有找到 Claude Code 目录。可用 -AgentHost none 单独创建工作区。" }
+        return Join-Path $claude $relative
+    }
+    if (-not $hasCodex) { throw "没有找到 Codex 目录。可用 -AgentHost none 单独创建工作区。" }
+    $target = Join-Path (Join-Path $UserRoot ".agents") $relative
+    $legacy = Join-Path $codex $relative
+    if ((Test-Path -LiteralPath $legacy) -and -not (Test-Path -LiteralPath $target)) {
+        Write-Host "沿用已有 Codex 技能目录，避免重复安装。"
+        return $legacy
+    }
+    return $target
+}
+
+$runtime = Find-AssistantPython
+$SkillTarget = if ($InstallSkill) { Resolve-SkillTarget }
+if ($SkillTarget) {
+    $skillPrefix = [IO.Path]::GetFullPath($SkillTarget).TrimEnd('\') + '\'
+    $workspacePrefix = [IO.Path]::GetFullPath($WorkspacePath).TrimEnd('\') + '\'
+    if ($skillPrefix.StartsWith($workspacePrefix, [StringComparison]::OrdinalIgnoreCase) -or $workspacePrefix.StartsWith($skillPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "工作区与技能目录不能重叠。"
     }
 }
 
-function Resolve-Python {
-    $launcher = Get-Command py -ErrorAction SilentlyContinue
-    if ($null -ne $launcher) {
-        return @($launcher.Source, "-3")
+$previousEncoding = [Console]::OutputEncoding
+try {
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    Write-Host "Python: $($runtime.Exe) $($runtime.Prefix)"
+    if (-not $SkipVerify) {
+        Invoke-AssistantPython $runtime @((Join-Path $PSScriptRoot "verify.py"), $Root)
     }
-    $python = Get-Command python -ErrorAction SilentlyContinue
-    if ($null -ne $python) {
-        return @($python.Source)
+    # init validates the marker, refuses unknown directories and different tools,
+    # and only adds missing files. Never trust the presence of a marker alone.
+    $marker = Join-Path $WorkspacePath ".assistant-home"
+    if (Test-Path -LiteralPath $marker) {
+        foreach ($required in @(".tools\VERSION", ".sources", "我的知识库")) {
+            if (-not (Test-Path -LiteralPath (Join-Path $WorkspacePath $required))) {
+                throw "已有工作区缺少 $required，已停止。请保留原目录并从备份核对，或用 -Workspace 指定新的空目录。"
+            }
+        }
     }
-    throw "Python 3.10 or newer is required. Install it from https://www.python.org/downloads/windows/"
-}
-
-$Python = Resolve-Python
-if ([string]::IsNullOrWhiteSpace($Workspace)) {
-    $Workspace = Join-Path $HOME "我的助理"
-}
-$WorkspacePath = [System.IO.Path]::GetFullPath($Workspace)
-$RootPrefix = $Root.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
-if ($WorkspacePath -eq $Root -or $WorkspacePath.StartsWith($RootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
-    throw "Workspace must be outside the source checkout: $WorkspacePath"
-}
-
-if (-not $SkipVerify) {
-    Invoke-Checked (Join-Path $PSScriptRoot "verify.ps1") @()
-}
-
-$Assistant = Join-Path $Root "scripts\assistant.py"
-$Marker = Join-Path $WorkspacePath ".assistant-home"
-if (Test-Path -LiteralPath $Marker) {
-    Write-Host "Existing assistant workspace preserved: $WorkspacePath"
-} else {
-    $PythonArgs = @()
-    if ($Python.Length -gt 1) {
-        $PythonArgs = @($Python[1..($Python.Length - 1)])
+    # The CLI prints JSON on both success and failure. Forward failures only,
+    # since an edited home page can contain a personal title.
+    $prefix = $runtime.Prefix
+    $initResult = & $runtime.Exe @prefix -B -X utf8 (Join-Path $PSScriptRoot "assistant.py") --workspace $WorkspacePath init
+    if ($LASTEXITCODE -ne 0) { throw "工作区初始化失败。$initResult" }
+    $guide = Join-Path $WorkspacePath ".tools\FIRST_RUN.md"
+    $start = Join-Path $WorkspacePath "我的知识库\从这里开始.md"
+    foreach ($file in @($guide, $start, (Join-Path $WorkspacePath "AGENTS.md"))) {
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file -Force).Length -eq 0) {
+            throw "工作区入口缺失或为空，请保留原件并检查 $file"
+        }
     }
-    $InitArgs = @($PythonArgs + @($Assistant, "--workspace", $WorkspacePath, "init"))
-    Invoke-Checked $Python[0] $InitArgs
-    Write-Host "Created assistant workspace: $WorkspacePath"
-}
-
-if ($AgentHost -eq "auto") {
-    if (Test-Path (Join-Path $HOME ".codex")) {
-        $AgentHost = "codex"
-    } elseif (Test-Path (Join-Path $HOME ".claude")) {
-        $AgentHost = "claude"
+    Invoke-AssistantPython $runtime @((Join-Path $WorkspacePath ".tools\assistant.py"), "--help") | Out-Null
+    Write-Host "Workspace: $WorkspacePath"
+    Write-Host "Obsidian 首页: $start"
+    if ($SkillTarget) {
+        & (Join-Path $PSScriptRoot "install.ps1") -Target $SkillTarget -SkipVerify -ReuseIdentical -Replace:$ReplaceSkill
+        if ($LASTEXITCODE -ne 0) { throw "工作区已准备，技能安装未完成。请保留原目录并核对提示。" }
+        Write-Host "Skill: $SkillTarget （文件已核对，请在客户端确认是否加载）"
     } else {
-        $AgentHost = "none"
+        Write-Host "Skill: 未安装，使用工作区内置工具。"
     }
+    Write-Host "Windows setup complete"
+    Write-Host "请用桌面 AI 打开工作区，先读 AGENTS.md 和 $guide"
+} finally {
+    [Console]::OutputEncoding = $previousEncoding
 }
-
-if ($InstallSkill) {
-    if ($AgentHost -eq "none") {
-        throw "No Codex or Claude host directory was found. Use -AgentHost codex or -AgentHost claude after installing that host."
-    }
-    $SkillParent = if ($AgentHost -eq "codex") {
-        Join-Path $HOME ".codex\skills"
-    } else {
-        Join-Path $HOME ".claude\skills"
-    }
-    $SkillTarget = Join-Path $SkillParent "obsidian-ai-project-management"
-    $InstallerArgs = @("-Target", $SkillTarget)
-    if ($ReplaceSkill) { $InstallerArgs += "-Replace" }
-    if ($SkipVerify) { $InstallerArgs += "-SkipVerify" }
-    Invoke-Checked (Join-Path $PSScriptRoot "install.ps1") $InstallerArgs
-    Write-Host "Installed skill for ${AgentHost}: $SkillTarget"
-}
-
-Write-Host "Windows setup complete"
-Write-Host "Workspace: $WorkspacePath"
-Write-Host "Next: open this folder with a desktop AI that can read local files, then follow FIRST_RUN.md"

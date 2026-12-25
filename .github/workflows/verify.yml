@@ -59,10 +59,13 @@ jobs:
           python -m unittest discover -s tests -p test_ingest_bridge.py -v
           python -m unittest discover -s tests -p test_vault_reader.py -v
           python -m unittest discover -s tests -p test_unified.py -v
-      - name: Exercise PowerShell deployment entry points
+      - name: Check PowerShell, cmd setup, host installation and resume
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          # Run the full suite, including test_windows_setup.py, outside the
+          # CI UTF-8 override. The public .cmd launches Windows PowerShell 5.1.
+          Remove-Item Env:PYTHONUTF8 -ErrorAction SilentlyContinue
           .\scripts\verify.ps1
           $target = Join-Path $env:RUNNER_TEMP "obsidian-ai-project-management"
           .\scripts\install.ps1 -Target $target -SkipVerify
@@ -71,6 +74,7 @@ jobs:
           }
           $workspace = Join-Path $env:RUNNER_TEMP "friend-assistant-workspace"
           .\setup-windows.cmd -AgentHost none -Workspace $workspace -SkipVerify
+          if ($LASTEXITCODE -ne 0) { throw "Windows setup failed" }
           if (-not (Test-Path (Join-Path $workspace ".assistant-home"))) {
             throw "Windows setup did not create the assistant workspace"
           }

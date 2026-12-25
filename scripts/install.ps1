@@ -3,56 +3,92 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$Target,
     [switch]$Replace,
-    [switch]$SkipVerify
+    [switch]$SkipVerify,
+    [switch]$ReuseIdentical
 )
 
 $ErrorActionPreference = "Stop"
-$Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$TargetPath = [System.IO.Path]::GetFullPath($Target)
+$Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
+$TargetPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Target).TrimEnd('\')
 
 function Stop-Install([string]$Message, [int]$Code) {
     [Console]::Error.WriteLine($Message)
     exit $Code
 }
 
-if ($TargetPath -eq $Root -or $TargetPath.StartsWith($Root.TrimEnd("\") + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
-    Stop-Install "Target must be outside the source checkout: $TargetPath" 2
-}
-if ((Test-Path -LiteralPath $TargetPath) -and -not (Test-Path -LiteralPath $TargetPath -PathType Container)) {
-    Stop-Install "Target exists and is not a directory: $TargetPath" 2
-}
-if ((Test-Path -LiteralPath $TargetPath) -and -not $Replace) {
-    Stop-Install "Target exists. Re-run with -Replace to keep a timestamped backup: $TargetPath" 3
+function Test-PackageCopy([string]$Directory) {
+    foreach ($relative in $Files) {
+        $item = Join-Path $Directory $relative
+        if (-not (Test-Path -LiteralPath $item -PathType Leaf)) { return $false }
+        if ((Get-FileHash -LiteralPath $item).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Root $relative)).Hash) {
+            return $false
+        }
+    }
+    return $true
 }
 
-$Verify = Join-Path $PSScriptRoot "verify.ps1"
+if ($TargetPath -eq $Root -or $TargetPath.StartsWith($Root + "\", [StringComparison]::OrdinalIgnoreCase) -or
+    $Root.StartsWith($TargetPath + "\", [StringComparison]::OrdinalIgnoreCase)) {
+    Stop-Install "Target must be outside the source checkout: $TargetPath" 2
+}
+$Exists = Test-Path -LiteralPath $TargetPath
+if ($Exists -and -not (Test-Path -LiteralPath $TargetPath -PathType Container)) {
+    Stop-Install "Target exists and is not a directory: $TargetPath" 2
+}
 if (-not $SkipVerify) {
-    & $Verify
-    if ($LASTEXITCODE -ne 0) { throw "Source verification failed" }
+    & (Join-Path $PSScriptRoot "verify.ps1")
+}
+
+# Only ship the skill's public files, never copy an entire local checkout.
+$Files = @("SKILL.md")
+foreach ($name in @("AGENTS.md", "README.md", "DEPLOYMENT.md", "WINDOWS_SETUP_PROMPT.md",
+                    "FIRST_RUN.md", "RELEASE.md", "THIRD_PARTY.md", "LICENSE", "VERSION", "setup-windows.cmd")) {
+    if (Test-Path -LiteralPath (Join-Path $Root $name) -PathType Leaf) { $Files += $name }
+}
+foreach ($dir in @("agents", "assets", "references", "scripts", "examples", "tests", "changes")) {
+    $source = Join-Path $Root $dir
+    if (-not (Test-Path -LiteralPath $source -PathType Container)) { continue }
+    foreach ($item in (Get-ChildItem -LiteralPath $source -Recurse -File)) {
+        if ($item.Extension -notin @(".py", ".md", ".ps1", ".sh", ".yaml", ".yml", ".txt", ".json", ".csv")) { continue }
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "请使用无链接的干净源码目录。" }
+        $Files += $item.FullName.Substring($Root.Length + 1)
+    }
+}
+if ($Exists -and $ReuseIdentical -and (Test-PackageCopy $TargetPath)) {
+    Write-Host "Reused existing skill: $TargetPath"
+    exit 0
+}
+if ($Exists -and -not $Replace) {
+    Stop-Install "Target exists. Previous files preserved: $TargetPath" 3
 }
 
 $Parent = Split-Path -Parent $TargetPath
 $Name = Split-Path -Leaf $TargetPath
-$Staging = Join-Path $Parent ".${Name}.install.$PID"
+$Staging = Join-Path $Parent (".${Name}.install." + [guid]::NewGuid().ToString("N"))
 $BackupRoot = Join-Path $Parent ".${Name}.backups"
-
-New-Item -ItemType Directory -Force -Path $Parent | Out-Null
-if (Test-Path -LiteralPath $Staging) { Remove-Item -LiteralPath $Staging -Recurse -Force }
-New-Item -ItemType Directory -Path $Staging | Out-Null
-
+$Backup = $null
+[IO.Directory]::CreateDirectory($Staging) | Out-Null
 try {
-    Get-ChildItem -LiteralPath $Root -Force |
-        Where-Object { $_.Name -notin @(".git", ".DS_Store") } |
-        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $Staging -Recurse -Force }
-
-    if (Test-Path -LiteralPath $TargetPath) {
-        New-Item -ItemType Directory -Force -Path $BackupRoot | Out-Null
-        $Backup = Join-Path $BackupRoot (Get-Date -Format "yyyyMMddHHmmss")
-        if (Test-Path -LiteralPath $Backup) { $Backup = "$Backup-$PID" }
-        Move-Item -LiteralPath $TargetPath -Destination $Backup
+    foreach ($relative in $Files) {
+        $dest = Join-Path $Staging $relative
+        [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest)) | Out-Null
+        [IO.File]::Copy((Join-Path $Root $relative), $dest)
+    }
+    if (-not (Test-PackageCopy $Staging)) { throw "技能文件复制校验失败。" }
+    if ($Exists) {
+        [IO.Directory]::CreateDirectory($BackupRoot) | Out-Null
+        $Backup = Join-Path $BackupRoot (Get-Date -Format "yyyyMMddHHmmssfff")
+        [IO.Directory]::Move($TargetPath, $Backup)
         Write-Host "Previous installation moved to $Backup"
     }
-    Move-Item -LiteralPath $Staging -Destination $TargetPath
+    try {
+        [IO.Directory]::Move($Staging, $TargetPath)
+    } catch {
+        if ($Backup -and -not (Test-Path -LiteralPath $TargetPath)) {
+            [IO.Directory]::Move($Backup, $TargetPath)
+        }
+        throw
+    }
     Write-Host "Installed skill to $TargetPath"
 } finally {
     if (Test-Path -LiteralPath $Staging) { Remove-Item -LiteralPath $Staging -Recurse -Force }
