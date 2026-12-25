@@ -36,10 +36,14 @@ function Test-PackageCopy([string]$Directory) {
     return $true
 }
 
-$rootPrefix = $Root.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-$targetPrefix = $TargetPath.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-if ($TargetPath -eq $Root -or $TargetPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -or
-    $Root.StartsWith($targetPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+function Test-PathWithin([string]$Parent, [string]$Child) {
+    $parentFull = ([IO.Path]::GetFullPath($Parent)).Replace("/", "").TrimEnd("")
+    $childFull = ([IO.Path]::GetFullPath($Child)).Replace("/", "").TrimEnd("")
+    return $childFull.Equals($parentFull, [StringComparison]::OrdinalIgnoreCase) -or
+        $childFull.StartsWith($parentFull + "", [StringComparison]::OrdinalIgnoreCase)
+}
+
+if (Test-PathWithin $Root $TargetPath) {
     Stop-Install "Target must be outside the source checkout: $TargetPath" 2
 }
 $Exists = Test-Path -LiteralPath $TargetPath
