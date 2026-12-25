@@ -1,12 +1,16 @@
 """Black-box tests of the portable assistant using only fictional local files."""
 
+import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "assistant.py"
 
@@ -229,19 +233,24 @@ class FriendWorkflowTests(unittest.TestCase):
             "确认",
             "--ref",
             current["id"],
+            "--revision",
+            missing["revision"],
             fail=True,
         )
 
     def test_only_latest_handoff_and_explicitly_confirmed_standard_are_reused(self):
         self.cli("init")
         save = ["save", "--project", "青苔", "--evidence", "本人口述", "--kind", "通知"]
+        def reviewed():
+            read = self.cli("resume", "--project", "青苔", "--kind", "通知")
+            return ["--revision", read["revision"]]
         first = [*save, "--artifact", "成果/初稿.md", "--result", "东门集合", "--next", "通知摄影师"]
         self.cli(*first, fail=True)
         self.cli(*save, "--artifact", "../AGENTS.md", "--result", "初稿", "--next", "确认", fail=True)
         (self.vault / "成果" / "初稿.md").write_text("东门集合", encoding="utf-8")
         self.cli(*first, "--standard", "先写地点", fail=True)
         self.assertFalse(list((self.vault / "工作标准").iterdir()))
-        self.cli(*first, "--standard", "先写地点", "--confirm-standard")
+        self.cli(*first, "--standard", "先写地点", "--confirm-standard", *reviewed())
         (self.vault / "成果" / "修订.md").write_text("南门集合，摄影师已收到", encoding="utf-8")
         updated = [
             *save,
@@ -255,12 +264,12 @@ class FriendWorkflowTests(unittest.TestCase):
             "未定事项单列",
             "--confirm-standard",
         ]
-        reply = self.cli(*updated)
+        reply = self.cli(*updated, *reviewed())
         self.assertTrue(reply["readback"])
         card = Path(reply["project"])
         historical = card.read_bytes()
         self.assertIn("东门集合".encode(), historical)
-        self.cli(*updated)
+        self.cli(*updated, *reviewed())
         self.assertEqual(card.read_bytes(), historical)
         current = self.cli("resume", "--project", "青苔", "--kind", "通知")
         self.assertIn("南门集合", current["handoff"])
@@ -315,10 +324,10 @@ class FriendWorkflowTests(unittest.TestCase):
             "计划",
             "--next",
         ]
-        card = Path(self.cli(*save, "通知")["project"])
+        card = Path(self.cli(*save, "通知", "--revision", self.cli(*read)["revision"])["project"])
         props = "---\ntags: [shooting]\n---\n"
         card.write_text(props + card.read_text(encoding="utf-8"), encoding="utf-8")
-        self.cli(*save, "等确认")
+        self.cli(*save, "等确认", "--revision", self.cli(*read)["revision"])
         self.assertTrue(card.read_text(encoding="utf-8").startswith(props))
         self.assertIn("等确认", self.cli(*read)["handoff"])
         artifact.write_text("本人手工调整", encoding="utf-8")
@@ -330,7 +339,7 @@ class FriendWorkflowTests(unittest.TestCase):
         source.write_text("青苔下周拍摄", encoding="utf-8")
         self.build()
         self.assertIn("改版", str(self.cli(*read)["requires_review"]))
-        self.cli(*save, "旧来源不能替换", fail=True)
+        self.cli(*save, "旧来源不能替换", "--revision", self.cli(*read)["revision"], fail=True)
 
     def test_lost_receipt_and_failed_plan_do_not_revive_old_consent(self):
         self.cli("init")
@@ -344,6 +353,144 @@ class FriendWorkflowTests(unittest.TestCase):
         self.cli("init")
         self.assertIn("待合并", self.build()["map"])
         self.assertEqual(page.read_text(encoding="utf-8"), "手工维护内容")
+
+
+class HandoffTests(unittest.TestCase):
+    """Check decisions on disk independently of the CLI success flags."""
+
+    cli = FriendWorkflowTests.cli
+
+    def setUp(self):
+        FriendWorkflowTests.setUp(self)
+        self.cli("init")
+        self.script = self.workspace / ".tools" / "assistant.py"
+        self.a = self.vault / "成果" / "通知 (甲).md"
+        self.b = self.vault / "成果" / "乙.md"
+        self.a.write_text("东门", encoding="utf-8")
+        self.b.write_text("桥边", encoding="utf-8")
+
+    def read(self, project="甲"):
+        return self.cli("resume", "--project", project)
+
+    def save(self, project, path, text, revision, *, fail=False):
+        args = ["save", "--project", project, "--artifact", path.relative_to(self.vault),
+                "--result", text, "--next", "等回复", "--evidence", "虚构约定"]
+        if revision is not None:
+            args.extend(["--revision", revision])
+        return self.cli(*args, fail=fail)
+
+    def test_owner_and_revision_are_independent_even_for_old_links(self):
+        a, b = self.read("甲")["revision"], self.read("乙")["revision"]
+        self.assertNotEqual(a, b)
+        self.assertEqual(self.save("甲", self.a, "首稿", None, fail=True)["code"], "revision_required")
+        self.assertFalse(list((self.vault / "事项").iterdir()))
+        card = Path(self.save("甲", self.a, "首稿", a)["project"])
+        self.assertEqual(self.save("乙", self.a, "误挂", b, fail=True)["code"], "artifact_owned")
+        self.assertIsNone(self.read("乙")["history"])
+        other = Path(self.save("乙", self.b, "初稿", b)["project"])
+        a, b = self.read("甲")["revision"], self.read("乙")["revision"]
+        before = other.read_bytes()
+        for rev, code in ((None, "revision_required"), (a, "revision_changed")):
+            self.assertEqual(self.save("乙", self.b, "修订", rev, fail=True)["code"], code)
+            self.assertEqual(other.read_bytes(), before)
+        self.assertTrue(self.save("乙", self.b, "修订", b)["readback"])
+        self.assertIn("修订", self.read("乙")["handoff"])
+        updated = other.read_bytes()
+        for version in ("首稿", "另稿"):
+            if version == "另稿":
+                new = self.a.with_name("甲修订.md")
+                new.write_text("另稿", encoding="utf-8")
+                self.save("甲", new, version, a)
+            first = card.read_bytes()
+            denied = self.save("乙", self.a, "误挂", self.read("乙")["revision"], fail=True)
+            self.assertEqual(denied["code"], "artifact_owned")
+            self.assertEqual((card.read_bytes(), other.read_bytes()), (first, updated))
+
+    def test_second_manual_edit_invalidates_review_even_with_same_size_and_time(self):
+        card = Path(self.save("甲", self.a, "东门", self.read()["revision"])["project"])
+        before = card.read_bytes()
+        self.a.write_bytes("南门".encode())
+        old = self.read()
+        stamp = self.a.stat()
+        self.a.write_bytes("西门".encode())
+        os.utime(self.a, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        fresh = self.read()
+        self.assertTrue(old["requires_review"])
+        self.assertEqual(old["requires_review"], fresh["requires_review"])
+        self.assertNotEqual(old["revision"], fresh["revision"])
+        self.assertEqual(fresh["current_artifact"]["sha256"], hashlib.sha256(self.a.read_bytes()).hexdigest())
+        self.assertFalse(fresh["current_artifact"]["matches_record"])
+        self.assertEqual(self.save("甲", self.b, "南门", old["revision"], fail=True)["code"], "revision_changed")
+        self.assertEqual(card.read_bytes(), before)
+        self.b.write_bytes("西门".encode())
+        self.assertTrue(self.save("甲", self.b, "西门", fresh["revision"])["readback"])
+        self.assertIn("西门", self.read()["handoff"])
+        self.assertEqual(self.a.read_bytes(), "西门".encode())
+
+    def test_missing_checksum_does_not_release_another_projects_file(self):
+        card = Path(self.save("甲", self.a, "首稿", self.read()["revision"])["project"])
+        text, count = re.subn(r"\) · [0-9a-f]{12}", ")", card.read_text(encoding="utf-8"))
+        self.assertEqual(count, 1)
+        card.write_text(text, encoding="utf-8")
+        self.assertTrue(self.read()["requires_review"])
+        denied = self.save("乙", self.a, "误挂", self.read("乙")["revision"], fail=True)
+        self.assertEqual(denied["code"], "artifact_owned")
+        self.assertIsNone(self.read("乙")["history"])
+
+    def test_file_emptied_while_reviewing_cannot_be_committed(self):
+        with patch.object(sys, "path", [str(SCRIPT.parent), *sys.path]):
+            import assistant
+        args = SimpleNamespace(command="save", project="甲", kind=None, standard=None, ref=[],
+                               artifact=self.a.relative_to(self.vault), result="初稿", next="等反馈",
+                               evidence="虚构", revision=self.read()["revision"])
+        original = assistant.resume
+
+        def concurrent_edit(*values):
+            result = original(*values)
+            self.a.write_bytes(b"")
+            return result
+
+        with patch.object(assistant, "resume", concurrent_edit):
+            with self.assertRaises(assistant.SaveRejected) as raised:
+                assistant.save(args, self.workspace, self.vault, self.workspace / ".sources")
+        self.assertEqual(raised.exception.code, "revision_changed")
+        self.assertIsNone(self.read()["history"])
+
+    def test_receipt_checks_first_body_even_when_the_marker_and_history_match(self):
+        for result in ("原定", "更正", "原定"):
+            card = Path(self.save("甲", self.a, result, self.read()["revision"])["project"])
+        edited = card.read_bytes().replace("原定".encode(), "手改".encode(), 1)
+        card.write_bytes(edited)
+        self.assertIn("手改", self.read()["handoff"])
+        self.assertTrue(self.save("甲", self.a, "原定", self.read()["revision"])["readback"])
+        new = card.read_bytes()
+        entries = new.split(b"<!-- entry ")
+        self.assertIn("原定".encode(), entries[1])
+        self.assertEqual(entries[2:], edited.split(b"<!-- entry ")[1:])
+        self.assertNotIn("手改", self.read()["handoff"])
+        self.save("甲", self.a, "原定", self.read()["revision"])
+        self.assertEqual(card.read_bytes(), new)
+
+    def test_rebuild_index_without_replaying_decision_or_losing_either_edit(self):
+        index = self.vault / "继续工作.md"
+        index.write_bytes(b"personal")
+        first = self.save("甲", self.a, "待定", self.read()["revision"])
+        self.assertEqual(first["index_state"], "merge_required")
+        merge = self.vault / first["index"]
+        merge.write_bytes(b"personal notes")
+        result = self.save("甲", self.b, "已取消", self.read()["revision"])
+        self.assertEqual([result[k] for k in ("state", "record", "index_state", "retry")],
+                         ["partial", "committed", "pending", "index_only"])
+        card = Path(first["project"])
+        data = card.read_bytes()
+        self.assertIn("已取消".encode(), data.split(b"<!-- entry ")[1])
+        self.assertIn("已取消", self.read()["handoff"])
+        self.cli("reindex", fail=True)
+        self.assertEqual(merge.read_bytes(), b"personal notes")
+        backup = merge.rename(merge.with_name("保留批注.md"))
+        self.assertEqual(self.cli("reindex")["index"], first["index"])
+        self.assertEqual((index.read_bytes(), backup.read_bytes(), card.read_bytes()),
+                         (b"personal", b"personal notes", data))
 
 
 if __name__ == "__main__":

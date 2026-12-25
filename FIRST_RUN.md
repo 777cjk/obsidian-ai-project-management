@@ -54,10 +54,10 @@ PY W/.tools/assistant.py --workspace W respond --project "摄影练习" --sugges
 
 ## 已有资料如何接上
 
-先看 VERSION。本地候选包为 0.10.0，不能用不同版本的远端 main 覆盖它。所有命令都由能访问本地文件的 AI 执行。PY 代表 Python 3.10 或更新版本，建议加 -B -X utf8。W 为独立的「我的助理」工作目录。先核实路径和本人授权。
+先看 VERSION。本地候选包为 0.11.0，不能用不同版本的远端 main 覆盖它。所有命令都由能访问本地文件的 AI 执行。PY 代表 Python 3.10 或更新版本，建议加 -B -X utf8。W 为独立的「我的助理」工作目录。先核实路径和本人授权。
 
 - **已有 Obsidian 主库**　主库的位置、原有写入工具和原件保持不变。新建或复用 W 存放工具、工作草稿和本地交接。关联原卡后仍以原卡为准。不要把已有库放进 init，也不要把整个库当作导入源。
-- **已有 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2 或 0.9.0 工作区**　先备份整个目录，用新版源码中的入口在副本上执行 `PY scripts/assistant.py --workspace "副本" upgrade`。核对预览后在同一命令后加 `--confirm`。仅接受原版内置文件，原工具保留在 .tools-before-0.10.0，不覆盖笔记、自定义脚本或个人设置。确认接续成功才考虑在已有授权的目标上升级。详见部署说明。
+- **已有 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0 或 0.10.0 工作区**　先备份整个目录，用新版源码中的入口在副本上执行 `PY scripts/assistant.py --workspace "副本" upgrade`。核对预览后在同一命令后加 `--confirm`。仅接受原版内置文件，原工具保留在 .tools-before-0.11.0，不覆盖笔记、自定义脚本或个人设置。确认接续成功才考虑在已有授权的目标上升级。详见部署说明。
 - **第一次使用**　按下节初始化。已在新版目录中就跳过初始化，直接用里面的 .tools/assistant.py。
 
 用下面这一条只绑定已经选定、明确允许复用的来源。未使用的参数连同值一起省略。--card 指定一张带 project_card、name、current_stage、next_action 的 Markdown 卡，按全名或卡上别名匹配。--legacy 指旧 knowledge_loop 工作区，只读已审核且原文可核的摘录，不读取未审草稿。--profile 另指旧 profile_scan 已批准的工作区，只带回有限个人背景，不带回旧项目地图。--alias 可重复指定本人确认的简称。关联信息只存本机，每次重新绑定都替换这件事的整组关联。解除关联用 bind --project "事项全名" --unlink --confirm。
@@ -129,7 +129,17 @@ PY .tools/assistant.py --workspace "W" resume --project "摄影练习" --query "
 PY .tools/assistant.py --workspace "W" save --project "青苔约拍" --artifact "成果/行前通知.md" --result "已改为南门集合，草稿未发" --evidence "本人今日纠正，场地单仍写东门" --next "本人确定雨天是否照常" --ref 来源编号@版本 --revision 本次resume返回的revision
 ~~~
 
-有关联或待复核事项时，保存须使用刚核对的 revision。若版本变化，重新读回并检查差异。不要只替换编号重试。master_proposal 是给宿主工具的更新建议，applied 为 false。它不直接写原卡。使用原来的校验、预览与写回入口，明确保留用户的历史记录、状态、重点和决定。
+## 保存后如何判断结果
+
+首次登记也要先运行 `resume --project "事项名"`。如果保存要用 `--kind`，读取时就带上相同类型。核对 `requires_review`、相关原件和已有成果，把这次的 `revision` 传给 `save`。已登记的稿件被手改时，`current_artifact.path` 是相对知识库的路径，`matches_record` 为假，先打开正文核对。修订用新文件名，不覆盖原件。
+
+- `revision_required` 或 `revision_changed` 表示缺少版本或版本不符。重新读取，比较差异再决定是否重新写稿。不要自动换编号重试。
+- `artifact_owned` 表示另一事项的现有记录或历史已引用该文件。核对场次，依据当前客户的资料重新写稿。不要改名复制他人的稿件。归属检查依赖「事项」中的成果链接，不能判断一份未登记草稿或独立副本中的文字属于谁。
+- `record=committed` 且 `readback=true` 表示已核对本地事项卡最新一条。新进程再执行一次 `resume`，比对当前结果、下一步、成果路径与正文。还要检查下面两项，即使命令退出码为 0。
+- `index_state=merge_required` 表示保留了手改目录，`index` 指向待合并页。`index_state=pending` 表示目录更新失败。先按 `index_error` 核对冲突，保留两份手改页。解决冲突后用 `PY .tools/assistant.py --workspace "W" reindex` 单独生成目录，勿重放已保存的决定。
+- `standard_state=unverified` 表示复用标准未核实。打开「工作标准」检查，不要告诉本人已更新规则。若 `state=unknown` 或未收到输出，先读事项卡首条和成品，确认是否已生效再行动。
+
+`master_proposal` 是给宿主工具的更新建议，`applied=false`。它不直接写原卡。使用原来的校验、预览与写回入口，明确保留用户的历史记录、状态、重点和决定。
 
 ## 创作记忆 · 从一篇作品继续
 

@@ -29,6 +29,20 @@ INDEX = "资料地图.md"
 HOME = "从这里开始.md"
 STAMP = ("mtime_ns", "size_bytes", "st_dev", "st_ino")
 MATCH_PAGE_SIZE = 5
+TOOL_FILES = (
+    "assistant.py", "profile_scan.py", "knowledge_loop.py", "ingest_bridge.py",
+    "vault_reader.py", "continuity.py", "creative_recall.py", "local_bge.py", "today.py",
+    "wechat_exports.py", "FIRST_RUN.md", "VERSION",
+)
+ARTIFACT_LINK = re.compile(r"^\[打开这版成果\]\(\.\./([^)]+)\)(?: · ([0-9a-f]{12})\b)?", re.M)
+
+
+class SaveRejected(ValueError):
+    """A failed precondition, distinct from an I/O error after writing."""
+
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(message)
 
 
 def clean(text, limit=240):
@@ -99,10 +113,7 @@ def workspace(args):
 def install_tools(tools):
     src = Path(__file__).resolve().parent
     files = {}
-    for name in ("assistant.py", "profile_scan.py", "knowledge_loop.py", "ingest_bridge.py",
-                 "vault_reader.py", "continuity.py", "creative_recall.py", "local_bge.py", "today.py",
-                 "wechat_exports.py",
-                 "FIRST_RUN.md", "VERSION"):
+    for name in TOOL_FILES:
         origin = src / name
         if name in ("FIRST_RUN.md", "VERSION") and not origin.exists():
             origin = src.parent / name
@@ -128,7 +139,7 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.10.0"
+    target = "0.11.0"
     if old in ("0.7.0", "0.7.1", "0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
@@ -180,8 +191,19 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "df4c9a5f7cf4ab400c450dd26098d4dd29c4fc30f62c80616b5c0a282fa5add2",
                 "VERSION": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
             })
+    elif old == "0.10.0":
+        # Three distinct embedded bundles shipped with the same VERSION.
+        # Match the complete LF-normalized set, never a mix of individual builds.
+        expected = {name: loop.digest_bytes(local(tools, name).read_bytes().replace(b"\r\n", b"\n"))
+                    for name in TOOL_FILES}
+        if continuity.fingerprint(expected) not in {
+            "86ae26b7050ca3631675b93a3b60ba8aa8f830e3de5b2a1fb1eefb79fbc3f81a",  # 501c228
+            "182845171fedc859aeb4e8d84cf5156094d324e4ef567c82c63c108f03ce8aeb",  # 69d64ad
+            "7fa3013ef8fcc85243f3daa11f89c0a2a86c4910ee5320a0176293cc8566740b",  # 5865817..bbfb889
+        }:
+            raise ValueError("工具不是已核对的原版 0.10.0，已保留原件")
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2 或 0.9.0，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0 或 0.10.0，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
@@ -729,7 +751,7 @@ def resume(args, vault, stage, *, library=None):
     card = note(vault, "事项", project)
     standard = note(vault, "工作标准", args.kind) if args.kind else None
     handoff = latest(card)
-    evidence = check_evidence(handoff, vault, library)
+    evidence, observed = check_evidence(handoff, vault, library, card)
     if cfg.get("profile") and not external["profile"]:
         evidence.append("旧版个人背景已变化、撤回或无法核实。暂不复用，须重新确认关联。")
     if cfg.get("card") and not master.get("complete"):
@@ -799,7 +821,12 @@ def resume(args, vault, stage, *, library=None):
     if fresh and not evidence and not conflicts and len(changes) == 1:
         draft = continuity.revision_draft(project, fresh)
     ordered = fresh + [h for h in hits if h not in fresh]
-    stamp = continuity.fingerprint([snapshot, handoff, evidence, stale])
+    # The prior file's actual bytes can change twice under the same warning.
+    # Keep these preconditions out of the saved evidence snapshot so that a
+    # fresh read followed by an identical save remains a no-op.
+    standard_entry = latest(standard) if standard else ""
+    stamp = continuity.fingerprint([project, card.exists(), snapshot, handoff, observed,
+                                    args.kind, standard_entry, evidence, stale])
     if query is not None:
         if not query.strip():
             raise ValueError("请给出要查找的内容")
@@ -812,7 +839,7 @@ def resume(args, vault, stage, *, library=None):
             stale.extend(extra)
             warnings.append("关键词检索范围内有来源无法复核，不能确定是否仍有命中。请刷新后重查。")
             draft = None
-    standard_text = latest(standard).split("\n\n来自 [[")[0] if standard else ""
+    standard_text = standard_entry.split("\n\n来自 [[")[0]
     if getattr(args, "command", None) == "save":
         if chats and (chats["unavailable"] or not args.revision):
             raise ValueError("先核对微信原件，使用本次 resume 返回的 --revision")
@@ -823,6 +850,7 @@ def resume(args, vault, stage, *, library=None):
         "project": project, "handoff": handoff[:2400] if not warnings else "",
         "requires_review": warnings, "task_conflicts": conflicts, "coverage": coverage[:20],
         "revision": stamp, "external": external, "draft": draft, "wechat": chats,
+        "current_artifact": observed,
         "changed_refs": [h["ref"] for h in fresh[:10]], "changed_count": len(fresh),
         "history": str(card) if card.exists() else None, "standards": standard_text[:1200],
         "hits": listed, "total_matches": len(ordered), "documents_truncated": documents_truncated,
@@ -834,18 +862,46 @@ def resume(args, vault, stage, *, library=None):
     }
 
 
-def check_evidence(handoff, vault, library):
+def matter_cards(vault):
+    # iterdir propagates unreadable-directory errors instead of implying no owners.
+    return [p for p in local(vault, "事项").iterdir()
+            if p.suffix.lower() == ".md" and not scan.is_link(p) and p.is_file()]
+
+
+def other_owner(vault, card, artifact):
+    """Check generated links in current and historical entries, including v0.10."""
+    for other in matter_cards(vault):
+        if other == card:
+            continue
+        for link in ARTIFACT_LINK.finditer(read_note(other)):
+            relative = Path(urllib.parse.unquote(link[1]))
+            if not relative.is_relative_to("成果") or ".." in relative.parts:
+                continue
+            claimed = local(vault, relative)
+            if claimed == artifact or (claimed.is_file() and claimed.samefile(artifact)):
+                return True
+    return False
+
+
+def check_evidence(handoff, vault, library, card):
     """Never silently treat an old receipt as evidence for a newer document."""
     if not handoff:
-        return []
+        return [], None
     warnings = []
-    artifact = re.search(r"^\[打开这版成果\]\(\.\./([^)]+)\) · ([0-9a-f]{12})", handoff, re.M)
-    if artifact:
+    observed = None
+    artifact = ARTIFACT_LINK.search(handoff)
+    if artifact and artifact[2]:
         path = local(vault, urllib.parse.unquote(artifact[1]))
         if not path.is_relative_to(vault / "成果") or path.suffix.lower() != ".md" or not path.is_file():
             warnings.append("上次成果已移走，先查找新版")
-        elif loop.digest_bytes(path.read_bytes())[:12] != artifact[2]:
-            warnings.append("上次成果被修改，请先读回改动")
+        elif other_owner(vault, card, path):
+            warnings.append("这份成果也登记在其他事项，请核对归属后另存本事项专用稿。")
+        else:
+            digest = loop.digest_bytes(path.read_bytes())
+            observed = {"path": path.relative_to(vault).as_posix(), "sha256": digest,
+                        "matches_record": digest[:12] == artifact[2]}
+            if not observed["matches_record"]:
+                warnings.append("上次成果被修改，请先读回改动")
     elif "<!-- entry " in handoff:
         warnings.append("成果链接或校验值缺失，请先核对事项记录")
     refs = {item["id"]: item for item in library.values()}
@@ -853,7 +909,7 @@ def check_evidence(handoff, vault, library):
         record = refs.get(sid)
         if not record or record["sha"][:10] != version or status(record) != "可回查":
             warnings.append(sid + " · 上次依据不可用或已改版，请重新核对")
-    return warnings
+    return warnings, observed
 
 
 def collect_tasks(tasks, source_id, text):
@@ -966,16 +1022,37 @@ def brief(args, base, vault, stage):
     }
 
 
-def append_note(path, heading, body):
-    previous = read_note(path)
+def matches_entry(text, body):
+    """A hand edit may leave the old marker intact or match an older entry."""
+    head = text.partition("<!-- entry ")[2].partition("<!-- entry ")[0]
+    header, separator, current = head.partition("\n\n")
+    return (bool(separator) and header.startswith(loop.digest_text(body)[:20] + " -->\n## ")
+            and current.rstrip("\n") == body)
+
+
+def append_note(path, heading, body, previous):
+    if read_note(path) != previous:
+        raise SaveRejected("revision_changed", "笔记已变化，请重新 resume 核对")
     marker = "<!-- entry " + loop.digest_text(body)[:20] + " -->"
-    if previous.partition("<!-- entry ")[2].startswith(marker[len("<!-- entry ") :]):
+    if matches_entry(previous, body):
         return
     header, separator, history = (previous or "# " + clean(heading)).partition("<!-- entry ")
     if previous and not separator:
         raise ValueError("同名笔记已有手写内容，先核对后换名或合并")
     date = datetime.now().astimezone().isoformat(timespec="seconds")
     put(path, header.rstrip("\n") + f"\n\n{marker}\n## {date}\n\n{body}\n\n" + separator + history)
+    if not matches_entry(read_note(path), body):
+        raise ValueError("最新一条与预期不符，请先核对事项记录")
+
+
+def reindex(args, base, vault, stage):
+    """Rebuild just the navigation page, without replaying a decision."""
+    cards = matter_cards(vault)
+    view = ["# 继续工作", "", "对助理说「继续」加事项名，先检查新资料。这里的历史记录可能已经过期。", ""]
+    for p in sorted(cards, key=lambda p: (-p.stat().st_mtime_ns, p.name)):
+        view.append(f"- [{clean(p.stem.rsplit('-', 1)[0])}]({urllib.parse.quote('事项/' + p.name)})")
+    index = publish_generated(base, "继续工作.md", "\n".join(view) + "\n")
+    return {"index": index, "index_state": "updated" if index == "继续工作.md" else "merge_required"}
 
 
 def save(args, base, vault, stage):
@@ -984,9 +1061,13 @@ def save(args, base, vault, stage):
     if (
         not artifact.is_relative_to(vault / "成果")
         or artifact.suffix.lower() != ".md"
-        or not read_note(artifact).strip()
+        or not artifact.is_file()
     ):
         raise ValueError("先把可读的成果写入库中「成果」目录下的 Markdown 文件")
+    content = artifact.read_bytes()
+    if not content.decode("utf-8-sig").strip():
+        raise ValueError("成果正文为空，请先核对内容")
+    artifact_hash = loop.digest_bytes(content)
     if any(not v.strip() or scan.SECRET_LINE_RE.search(v) for v in (args.result, args.next, args.evidence)):
         raise ValueError("请补全结果、依据和下一步，排除敏感字段")
     rule = None
@@ -999,18 +1080,20 @@ def save(args, base, vault, stage):
         ):
             raise ValueError("只有本人明确要求复用时，才可指定适用类型和确认标记")
         rule = note(vault, "工作标准", args.kind)
-    for target in (card, rule):
-        if target and target.exists() and "<!-- entry " not in read_note(target):
-            raise ValueError("同名笔记已有手写内容，先核对后换名或合并")
-    snapshot, stamp, warnings, external = resume(args, vault, stage)
+    previous = {p: read_note(p) for p in (card, rule) if p}
+    if any(p.exists() and "<!-- entry " not in text for p, text in previous.items()):
+        raise ValueError("同名笔记已有手写内容，先核对后换名或合并")
+    if not args.revision:
+        raise SaveRejected("revision_required", "首次和后续保存都需先 resume 核对，并传入同事项的 --revision")
+    snapshot, stamp, _, external = resume(args, vault, stage)
     config = links(stage).get(args.project, {})
     if ((config.get("card") and not external.get("card"))
             or (config.get("legacy") and not external.get("legacy_revision"))):
         raise ValueError("无法核实关联库，请恢复或解除关联后再保存")
-    if args.revision and args.revision != stamp:
-        raise ValueError("交接或依据在本次读取后发生变化，请重新 resume")
-    if (warnings or external["card"] or external.get("legacy_revision")) and not args.revision:
-        raise ValueError("有关联库或待复核变化，核对原件后传入本次 resume 返回的 --revision")
+    if args.revision != stamp:
+        raise SaveRejected("revision_changed", "事项、类型、交接或依据与上次读取不符，请重新 resume 核对")
+    if other_owner(vault, card, artifact):
+        raise SaveRejected("artifact_owned", "该成果已登记在其他事项，请核对客户并为当前事项另写专用稿")
     refs = {item["id"]: item for item in current(stage).values()}
     sources = []
     for value in dict.fromkeys(args.ref):
@@ -1024,7 +1107,7 @@ def save(args, base, vault, stage):
     link = urllib.parse.quote(relative)
     body = (
         f"**本次结果**　{clean(args.result, 650)}\n\n**依据**　{clean(args.evidence, 400)}\n\n"
-        f"**下一步**　{clean(args.next, 400)}\n\n[打开这版成果](../{link}) · {loop.digest_bytes(artifact.read_bytes())[:12]}"
+        f"**下一步**　{clean(args.next, 400)}\n\n[打开这版成果](../{link}) · {artifact_hash[:12]}"
     )
     if sources:
         body += "\n\n" + "\n".join("- " + s for s in sources)
@@ -1034,34 +1117,44 @@ def save(args, base, vault, stage):
     body += f"\n\n<!-- evidence {digest_id} -->"
     if rule:
         body += "\n\n复用范围　" + clean(args.kind) + " · " + clean(args.standard)
-        append_note(
-            rule,
-            args.kind,
-            clean(args.standard, 600)
-            + "\n\n来自 [["
-            + "事项/"
-            + card.stem
-            + "]]，以最近一次明确修正为准。",
-        )
-    append_note(card, args.project, body)
-    cards = [p for p in local(vault, "事项").glob("*.md") if p.is_file() and not p.is_symlink()]
-    view = ["# 继续工作", "", "对助理说「继续」加事项名，先检查新资料。这里的历史记录可能已经过期。", ""]
-    for p in sorted(cards, key=lambda p: (-p.stat().st_mtime_ns, p.name)):
-        view.append(f"- [{clean(p.stem.rsplit('-', 1)[0])}]({urllib.parse.quote('事项/' + p.name)})")
-    index = publish_generated(base, "继续工作.md", "\n".join(view) + "\n")
+    if loop.digest_bytes(artifact.read_bytes()) != artifact_hash:
+        raise SaveRejected("revision_changed", "待登记成果已变化，请重新核对正文")
+    try:
+        append_note(card, args.project, body, previous[card])
+    except SaveRejected:
+        raise
+    except (OSError, ValueError) as exc:
+        return {"state": "unknown", "record": "unverified", "readback": False, "retry": "inspect",
+                "project": str(card), "error": f"无法确认最新记录，请先 resume 并核对事项卡，勿重复提交。{exc}"}
+    # The card is committed. A secondary failure must never look like a rejected save.
     master = external["card"]
-    return {
+    result = {
         "master_proposal": {
             "project": master["name"], "expected_card_sha256": master["revision"],
             "result": clean(args.result, 650), "evidence": clean(args.evidence, 400),
             "next_action": clean(args.next, 400), "applied": False,
         } if master else None,
         "project": str(card),
-        "index": index,
+        "state": "saved", "record": "committed", "retry": None,
+        "standard_state": "not_requested",
         "artifact": str(artifact),
-        "readback": body in read_note(card),
+        "artifact_sha256": artifact_hash,
+        "readback": True,
         "external_result": "未自动判定",
     }
+    if rule:
+        try:
+            standard = clean(args.standard, 600) + f"\n\n来自 [[事项/{card.stem}]]，以最近一次明确修正为准。"
+            append_note(rule, args.kind, standard, previous[rule])
+            result["standard_state"] = "updated"
+        except (OSError, ValueError) as exc:
+            result.update(state="partial", standard_state="unverified", standard_error=str(exc), retry="inspect")
+    try:
+        result.update(reindex(args, base, vault, stage))
+    except (OSError, ValueError) as exc:
+        result.update(state="partial", index=None, index_state="pending", index_error=str(exc),
+                      retry=result["retry"] or "index_only")
+    return result
 
 
 def respond(args, base, vault, stage):
@@ -1084,6 +1177,7 @@ def main():
     parser.add_argument("--workspace", required=True, help="私人目录，位于源码和所选资料目录之外")
     cmds = parser.add_subparsers(dest="command", required=True)
     cmds.add_parser("init")
+    cmds.add_parser("reindex", help="只重建继续工作目录，不重写事项卡或成果")
     cmds.add_parser("upgrade", help="预览旧版工具升级").add_argument("--confirm", action="store_true")
     p = cmds.add_parser("plan")
     p.add_argument("--source", action="append", default=[])
@@ -1138,7 +1232,7 @@ def main():
     for opt in ("artifact", "result", "next", "evidence"):
         s.add_argument("--" + opt, required=True)
     s.add_argument("--ref", action="append", default=[])
-    s.add_argument("--revision", help="最近一次 resume 返回的接续版本")
+    s.add_argument("--revision", help="必填，最近一次同事项和同类型 resume 返回的接续版本")
     s.add_argument("--standard")
     s.add_argument("--confirm-standard", action="store_true")
     args = parser.parse_args()
@@ -1170,13 +1264,16 @@ def main():
                 if args.command == "init"
                 else wechat_exports.link(args, base, vault, stage, local)
                 if args.command == "wechat"
-                else {"plan": plan, "build": build, "save": save, "brief": brief, "bind": bind, "respond": respond, "upgrade": upgrade}[args.command](
+                else {"plan": plan, "build": build, "save": save, "brief": brief, "bind": bind,
+                      "respond": respond, "upgrade": upgrade, "reindex": reindex}[args.command](
                     args, base, vault, stage
                 )
             )
         finally:
             lock.rmdir()
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    if result.get("record") == "unverified":
+        sys.exit(2)
 
 
 if __name__ == "__main__":
@@ -1184,6 +1281,10 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
     try:
         main()
+    except SaveRejected as error:
+        print(json.dumps({"error": str(error), "code": error.code, "record": "rejected",
+                          "readback": False}, ensure_ascii=False))
+        sys.exit(2)
     except (ValueError, OSError, KeyError, TypeError) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False))
         sys.exit(2)

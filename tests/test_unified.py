@@ -106,7 +106,7 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(first["revision"], base["revision"])
         self.assertNotIn("周日", str(first))
         second = self.cli("resume", "--project", "小满约拍第二场")
-        self.cli(*self.save, "--ref", second["hits"][0]["ref"], fail=True)
+        self.cli(*self.save, "--ref", second["hits"][0]["ref"], "--revision", first["revision"], fail=True)
         self.cli("plan", *self.matter, "--source", self.later, fail=True)
 
     def test_alias_and_card_rechecked_on_next_process(self):
@@ -248,7 +248,7 @@ class UnifiedTests(unittest.TestCase):
         sub.mkdir()
         self.collect("--source", self.source)
         self.collect("--source", self.later)
-        self.cli(*self.save)
+        self.cli(*self.save, "--revision", self.cli("resume", *self.matter)["revision"])
         extra = sub / "新答复.txt"
         extra.write_text("小满约拍撤回了改期，改到周五。", encoding="utf-8")
         before = self.cli("resume", *self.matter)

@@ -31,7 +31,8 @@ class TodayTests(unittest.TestCase):
     def save(self, ref, step):
         (self.vault / "成果" / "练习.md").write_text(step, encoding="utf-8")
         self.cli("save", *self.project, "--ref", ref, "--artifact", "成果/练习.md",
-                 "--result", "写好第一稿", "--evidence", "导出", "--next", step)
+                 "--result", "写好第一稿", "--evidence", "导出", "--next", step,
+                 "--revision", self.cli("resume", *self.project)["revision"])
 
     def test_enrichment_is_separate_stale_replies_are_rejected_and_source_is_unchanged(self):
         file = self.write(creative.published())
@@ -133,7 +134,8 @@ class TodayTests(unittest.TestCase):
         for step, status in [("复查两次拍摄", "review"), ("补写《屋檐》的动作", "suggested"),
                              ("已结束，无待办", "none_due")]:
             self.cli("save", *self.project, "--artifact", "成果/练习.md", "--result", "记录",
-                     "--ref", refs[0], "--ref", refs[1], "--evidence", "导出", "--next", step)
+                     "--ref", refs[0], "--ref", refs[1], "--evidence", "导出", "--next", step,
+                     "--revision", self.cli("resume", *self.project)["revision"])
             today = self.current()
             self.assertEqual(today["status"], status)
             if today["item"]:
