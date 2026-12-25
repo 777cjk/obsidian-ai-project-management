@@ -16,19 +16,30 @@ function Stop-Install([string]$Message, [int]$Code) {
     exit $Code
 }
 
+function Get-Sha256([string]$Path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        return ([BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($Path))) -replace "-", "").ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
+    }
+}
+
 function Test-PackageCopy([string]$Directory) {
     foreach ($relative in $Files) {
         $item = Join-Path $Directory $relative
         if (-not (Test-Path -LiteralPath $item -PathType Leaf)) { return $false }
-        if ((Get-FileHash -LiteralPath $item).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Root $relative)).Hash) {
+        if ((Get-Sha256 $item) -ne (Get-Sha256 (Join-Path $Root $relative))) {
             return $false
         }
     }
     return $true
 }
 
-if ($TargetPath -eq $Root -or $TargetPath.StartsWith($Root + "\", [StringComparison]::OrdinalIgnoreCase) -or
-    $Root.StartsWith($TargetPath + "\", [StringComparison]::OrdinalIgnoreCase)) {
+$rootPrefix = $Root.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+$targetPrefix = $TargetPath.TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+if ($TargetPath -eq $Root -or $TargetPath.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase) -or
+    $Root.StartsWith($targetPrefix, [StringComparison]::OrdinalIgnoreCase)) {
     Stop-Install "Target must be outside the source checkout: $TargetPath" 2
 }
 $Exists = Test-Path -LiteralPath $TargetPath
