@@ -1,14 +1,18 @@
 # Local Deployment
 
-## 0.12.0-rc2 试用与回退
+## 从链接搭建
+
+请桌面 AI 按 [START.md](START.md) 从同一份主分支源码运行 `scripts/start.py`。Windows、macOS 和 Linux 使用相同入口。默认无全局安装，首次不涉及登录、付费或资料导入。已有旧库必须先核对，禁止自动覆盖。下文的 ZIP、技能安装和 Windows 命令仅用于对应的可选需求。
+
+## 0.12.0-rc3 试用与回退
 
 在干净源码根目录运行 `python3 -B scripts/package_workspace.py ../我的助理.zip` 生成全新空白包。目标已存在时会停止，不接收旧工作区作为输入。完整解压并保留隐藏目录。升级只更换工具，已有首页和引导页会原样保留。需要看新示例可单独打开源码的 assets/开始使用.html。
 
 **维护者准备空白包**　从干净源码运行 `python3 -B scripts/package_workspace.py 新文件.zip`。只从新建的空白临时工作区打包。不要把实际使用过的「我的助理」打包。解压到仓库和云同步目录之外的独立位置，用桌面 AI 打开「我的助理」，检查 .tools/VERSION 和首页。无需另外安装全局技能。已用旧版的人保留原目录，在副本上试升级。升级只替换工具，旧首页和个人笔记保持原样，需在副本上通过新版内置 init 补齐缺少的框架。
 
-候选版请使用同一份完整源码或解压包，核对根目录 VERSION 为 0.12.0-rc2。下文的 main 只用于获取默认版本，可能与候选版本不同。已准备好的「我的助理」优先检查 .tools/VERSION，不要用首次安装命令覆盖。升级后首次保存也需传入同事项、同类型的最新 revision。
+主分支试用版请使用同一份完整源码，核对根目录 VERSION 为 0.12.0-rc3。已准备好的「我的助理」优先检查 .tools/VERSION，不要用首次安装命令覆盖。升级后首次保存也需传入同事项、同类型的最新 revision。
 
-先在仓外备份整个旧工作区。在副本上用新版 `scripts/assistant.py --workspace "副本" upgrade` 检查原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0 或 0.12.0-rc1 的工具文件。预览通过且同意后加 `--confirm`。该操作仅替换副本里的 .tools 并留下 .tools-before-0.12.0-rc2。修改过的旧脚本、来源不明的目录和重复升级会被拒绝。旧目录中的手写 AGENTS.md 不会被改写，接续时优先读新版 .tools/FIRST_RUN.md。
+先在仓外备份整个旧工作区。在副本上用新版 `scripts/assistant.py --workspace "副本" upgrade` 检查原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1 或 0.12.0-rc2 的工具文件。预览通过且同意后加 `--confirm`。该操作仅替换副本里的 .tools 并留下 .tools-before-0.12.0-rc3。修改过的旧脚本、来源不明的目录和重复升级会被拒绝。旧目录中的手写 AGENTS.md 不会被改写，接续时优先读新版 .tools/FIRST_RUN.md。
 
 回滚时优先重新打开升级前的完整工作区，保留新版新增稿另行核对。不要直接用旧版处理新版确认过的计划和 PDF 快照。对于已有的通用 Obsidian 主库或旧知识工作区，只能在单独位置初始化助理并使用 bind 建立只读关联。详见 [操作说明](FIRST_RUN.md)。
 
@@ -23,9 +27,9 @@ directory itself. Python 3.10 or newer is required to install and validate the
 package and to run the local knowledge loop. No third-party Python packages, a
 database, an API key, or an Obsidian vault are required.
 
-## Get A Release
+## Optional host skill from main
 
-To install a published release, clone its main branch and install to the host's skill
+To install the optional host integration, clone main and install to the host's skill
 directory:
 
 ```bash
@@ -45,7 +49,7 @@ or restart an active agent.
 
 ### Windows PowerShell
 
-候选版只用本地同版源码。验证默认分支时可以直接把 [配置提示词](WINDOWS_SETUP_PROMPT.md) 发给有本机权限的桌面 AI。让它从 [仓库](https://github.com/777cjk/obsidian-ai-project-management) 下载干净源码或 [ZIP](https://github.com/777cjk/obsidian-ai-project-management/archive/refs/heads/main.zip)，解压到短路径，用 Windows PowerShell 在仓库根目录执行以下命令。
+如需验证 Windows 专用入口，可以把 [配置提示词](WINDOWS_SETUP_PROMPT.md) 发给有本机权限的桌面 AI。让它从 [仓库](https://github.com/777cjk/obsidian-ai-project-management) 下载干净源码或 [ZIP](https://github.com/777cjk/obsidian-ai-project-management/archive/refs/heads/main.zip)，解压到短路径，用 Windows PowerShell 在仓库根目录执行以下命令。
 
 ```powershell
 .\setup-windows.cmd -AgentHost auto -InstallSkill

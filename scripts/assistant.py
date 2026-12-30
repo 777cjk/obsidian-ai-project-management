@@ -145,7 +145,7 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.12.0-rc2"
+    target = "0.12.0-rc3"
     if old in ("0.7.0", "0.7.1", "0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
@@ -197,11 +197,12 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "df4c9a5f7cf4ab400c450dd26098d4dd29c4fc30f62c80616b5c0a282fa5add2",
                 "VERSION": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
             })
-    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1"):
+    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2"):
         # Three distinct embedded bundles shipped with the same VERSION.
         # Match the complete LF-normalized set, never a mix of individual builds.
+        versions = {"0.12.0-rc1": RC1_FILES, "0.12.0-rc2": TOOL_FILES}
         expected = {name: loop.digest_bytes(local(tools, name).read_bytes().replace(b"\r\n", b"\n"))
-                    for name in (RC1_FILES if old == "0.12.0-rc1" else OLD_TOOL_FILES)}
+                    for name in versions.get(old, OLD_TOOL_FILES)}
         known = {
             "86ae26b7050ca3631675b93a3b60ba8aa8f830e3de5b2a1fb1eefb79fbc3f81a",  # 501c228
             "182845171fedc859aeb4e8d84cf5156094d324e4ef567c82c63c108f03ce8aeb",  # 69d64ad
@@ -213,10 +214,12 @@ def upgrade(args, base, vault, stage):
         if old == "0.12.0-rc1":
             known = {"f8041b47b5d2edcfb9db4704ab1d41f142043885a9bad0358140d26e5e16374a",
                      "949e691fa634ba73e99bf18a84506a152bade4a9c73c557968732d4c21c8615e"}
+        elif old == "0.12.0-rc2":
+            known = {"ba8563d4e5802b7272399e624f7f6c2e8b17e5d1c74ab3f0e65d6149c124eea5"}
         if continuity.fingerprint(expected) not in known:
             raise ValueError(f"工具不是已核对的原版 {old}，已保留原件")
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0 或 0.12.0-rc1，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1 或 0.12.0-rc2，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")

@@ -9,11 +9,13 @@ Use this skill when a user wants an AI assistant to manage, continue, review, or
 
 ## New private workspace
 
+If the user asked to set up the assistant from this repository, follow [START.md](START.md). Run `scripts/start.py` with local Python 3.10+ to prepare and check the workspace. Keep global installation, optional integrations, and file inventory separate. A bare URL without a clear request warrants just one intent question.
+
 Use the existing assistant workspace or initialize it once outside the source folder. For an approved personal inventory, use `folders`, confirm the exact list, then `catalog --personal CODE`. For a subset use only the explicit `catalog --source` paths. File names and topics are hints. This inventory never grants permission for content ingestion. Preview selected documents with `plan`, wait for separate consent, then `build`. For cross-chat orientation use `resume --compact`, honor choose/review, and call full `resume` for evidence or before saving. For additional documents, pass `--doc-page` with the first result's `--snapshot`.
 
 Use the first-week guide in FIRST_RUN.md. For an explicitly requested overview across saved matters, use `day` or `week` only within the approved scope. Preview and confirm `profile` or `standards` edits. Record actual adoption via `feedback` only for the reviewed draft, with the user’s explicit confirmation.
 
-For version 0.12.0-rc2, run `resume` before every `save`, including creation. Use the same project and kind. Read the current artifact and reconcile changes before using the reviewed revision. If the record was committed and only the navigation page failed, resolve the conflict and use `reindex` alone. Check the [receipt fields](FIRST_RUN.md#保存后如何判断结果) and reopen the actual file before reporting success.
+For version 0.12.0-rc3, run `resume` before every `save`, including creation. Use the same project and kind. Read the current artifact and reconcile changes before using the reviewed revision. If the record was committed and only the navigation page failed, resolve the conflict and use `reindex` alone. Check the [receipt fields](FIRST_RUN.md#保存后如何判断结果) and reopen the actual file before reporting success.
 
 For personal deployment or “帮我整理电脑资料、建立个人助理”, follow [FIRST_RUN.md](FIRST_RUN.md). Use scripts/assistant.py as the guided entry, which wraps the existing scanner and knowledge loop. For existing managed vaults use bind with an explicitly selected card, legacy reviewed workspace or approved profile after consent. Keep the original host responsible for canonical writes. Use only confirmed sources and preserve user edits.
 
