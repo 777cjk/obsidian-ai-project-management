@@ -54,7 +54,7 @@ class StartTests(unittest.TestCase):
         self.assertEqual(reply["check_only"], check)
         self.assertEqual(reply["sample_check"], "not_run" if check else "passed")
         self.assertEqual(Path(reply["workspace"]), target)
-        self.assertEqual(Path(reply["start"]), target / "开始使用.html")
+        self.assertEqual(Path(reply["start"]), target / "我的知识库/从这里开始.md")
         if check:
             self.assertIsNone(reply["first_task"])
         else:
@@ -95,7 +95,8 @@ class StartTests(unittest.TestCase):
 
     def test_default_is_blank_and_portable(self):
         self.start("created")
-        for name in ("开始使用.html", "AGENTS.md", ".tools/assistant.py", "我的知识库/从这里开始.md"):
+        self.assertFalse(list(self.default.rglob("*.html")))
+        for name in ("AGENTS.md", ".tools/assistant.py", ".tools/FOLLOW_UP.md", "我的知识库/从这里开始.md"):
             self.assertTrue((self.default / name).is_file(), name)
         vault = self.default / "我的知识库"
         self.assertCountEqual([p.stem for p in (vault / "框架").glob("*.md")],

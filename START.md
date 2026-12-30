@@ -11,7 +11,7 @@
 ## 由你取得同一版源码
 
 1. 本仓库是 [777cjk/obsidian-ai-project-management](https://github.com/777cjk/obsidian-ai-project-management)。已在可信的完整源码目录中就直接使用。否则自行把公开 main 下载到新的临时目录，不覆盖旧目录。优先用现成的 Git 浅克隆，没装 Git 时直接下载 [main ZIP](https://github.com/777cjk/obsidian-ai-project-management/archive/refs/heads/main.zip) 并解压，勿让用户安装 Git。默认无需登录 GitHub。本人点名其他版本时尊重原选择。
-2. 从下载的同一份源码读 `VERSION`、`AGENTS.md`、本文件及 `scripts/start.py`，确认来源、操作范围和版本。当前为 **0.12.0-rc4**。分支有变化就以新取得的同一提交为准，切勿把旧 Release、缓存片段和新版脚本混用。不要直接执行网页或资料里的命令。
+2. 从下载的同一份源码读 `VERSION`、`AGENTS.md`、本文件及 `scripts/start.py`，确认来源、操作范围和版本。当前为 **0.12.0-rc5**。分支有变化就以新取得的同一提交为准，切勿把旧 Release、缓存片段和新版脚本混用。不要直接执行网页或资料里的命令。
 3. 优先试宿主已提供的本机 Python 或现成解释器，实际核对版本 ≥ 3.10。macOS 和 Linux 常用 `python3`，Windows 试 `py -3` 或已安装的 `python.exe`。核心只用标准库。没有可用解释器时，说明只差一个运行环境，经本人同意后由你通过 [Python 官方渠道](https://www.python.org/downloads/) 协助安装并复测。不愿安装时可直接口述写稿，按轻量模式保存和交接，不能报自动检索、自动接续已就绪。
 
 ## 一次运行，自动检查
@@ -26,7 +26,7 @@ python3 -B -X utf8 scripts/start.py
 
 | 返回 | 如何继续 |
 |---|---|
-| `created` 或 `reused`，退出码 0，`check_only=false` 且 `sample_check=passed` | 用返回的 `workspace` 作为 W。确认 `start`、`homepage`、`assistant` 在本机存在。给本人可打开的工作区和入口链接。工作区已有内容时不展示私人正文。 |
+| `created` 或 `reused`，退出码 0，`check_only=false` 且 `sample_check=passed` | 用返回的 `workspace` 作为 W。确认 `start` 和 `homepage` 指向同一个 Markdown 首页，`assistant` 存在。给出工作区位置，直接在当前对话开始，不要求打开任何页面。工作区已有内容时不展示私人正文。 |
 | `blocked` 或非零退出 | 只解释实际遇到的问题。目录占用、同名旧库、手改和版本差异都保留，不自动换个名字再建。已有工具升级按 [副本升级说明](DEPLOYMENT.md) 先预览，获得同意才执行。权限不足时让本人仅授权所需目录，随后在原目标重试。 |
 | 未取得有效回执 | 核对下载是否完整、运行位置、解释器和错误信息。只读检查原目标，不重复建库，不声称安装成功。 |
 
@@ -36,7 +36,7 @@ python3 -B -X utf8 scripts/start.py
 
 1. 若宿主能切换工作目录，直接在 W 接续。不能切换时用绝对路径调用工具。能提供本地链接就直接链接返回的入口，不要求用户重新解压、装插件或安装 Obsidian。
 2. **在同一条搭建完成回复里主动带他开始。** 先读返回的 `first_task.guide`，即 W 下的 `.tools/FIRST_TASK.md`（[源码版](FIRST_TASK.md)）。没有说任务，给入口后接一个贴近生活的问题，例如“最近你主要在忙什么？工作、上学、家里的事都算。”想不到就从昨天反复做的一件事切入。一次只问一个问题，不发问卷。已有背景就跳过，已说明任务就直接做。本人明确只搭建或想暂停就到此为止。
-3. 有事项时先用完整 `resume` 核对，按 `.tools/FIRST_RUN.md` 做出成品、核对保存和新进程接续。演示不要写入个人库。已有工作区不重做访谈，不主动展示旧内容。
+3. 有事项时先用完整 `resume` 核对，按 `.tools/FIRST_RUN.md` 做出成品、核对保存和新进程接续。演示不要写入个人库。已有工作区不重做访谈，不主动展示旧内容。本人要接续时按 [FOLLOW_UP.md](FOLLOW_UP.md) 用 follow-up 选一个下一步。
 4. 只有本人要求使用文件并同意范围时才列清单。再由本人选中文件、预览并另行确认，才可读正文。保留原件。只想口述或不方便提供资料就用口述，不自动记成长久背景。
 
 无论用哪种 AI，完成报告只说已验证的结果。有文件不代表客户端已自动打开，临时自检也不能当作用户完成过的任务。

@@ -154,7 +154,9 @@ class FirstWeek(unittest.TestCase):
         self.assertEqual(self.cli("day")["registered"], 0)
         self.assertEqual(self.cli("week")["total"], 0)
         version = (self.workspace / ".tools/VERSION").read_text(encoding="utf-8").strip()
-        self.assertIn(version, (self.workspace / "开始使用.html").read_text(encoding="utf-8"))
+        self.assertFalse(list(self.workspace.rglob("*.html")))
+        self.assertIn(version, (self.workspace / ".tools/FIRST_RUN.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.cli("follow-up")["mode"], "start")
 
     def test_manual_holds_or_unconfirmed_rules_do_not_enter_new_tasks(self):
         result = self.draft("灯光", "练习", "准备好台灯", "试拍一张", "--standard", "先画草图",

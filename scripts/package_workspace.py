@@ -14,13 +14,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def package(target):
-    # No source workspace parameter. Only the fixed guide and clean init output go into the archive.
+    # No source workspace parameter. Bundle only fresh workspace contents and the license notices.
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp).resolve() / "我的助理"
         subprocess.run([sys.executable, "-B", "-X", "utf8", str(ROOT / "scripts/assistant.py"),
                         "--workspace", str(work), "init"], check=True, stdout=subprocess.DEVNULL)
         files = {path.relative_to(work).as_posix(): path for path in work.rglob("*")}
-        files.update({"开始使用.html": ROOT / "assets/开始使用.html", "LICENSE": ROOT / "LICENSE",
+        files.update({"LICENSE": ROOT / "LICENSE",
                       "THIRD_PARTY.md": ROOT / "THIRD_PARTY.md"})
         with zipfile.ZipFile(target, "x", compression=zipfile.ZIP_DEFLATED) as archive:
             for name, path in sorted(files.items()):

@@ -16,7 +16,7 @@ def cue(*, known=(), materials="unsure", stuck=False, returning=False):
     if "ready" in have:
         return step("draft", "已有足够信息。直接交可用的第一版，不再访谈，不额外读文件。")
     if not have and returning and not stuck and materials == "unsure":
-        return step("return", "已说明要继续哪件事就直接接续，别重问背景。",
+        return step("return", "按 .tools/FOLLOW_UP.md 接续，别重问背景。",
                     "今天想接着做一件事，还是从最近在忙的事聊起？")
     if not have.intersection(("need", "output")):
         if materials in ("files", "selected", "provided"):

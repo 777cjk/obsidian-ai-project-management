@@ -10,6 +10,17 @@
 
 **给收到链接的 AI**　本人已要求搭建时，请直接按 [START.md](START.md) 获取本仓库 main，使用现有本机环境运行 `scripts/start.py`，检查回执并交付可打开的工作区。在同一条回复中按 [FIRST_TASK.md](FIRST_TASK.md) 带本人开始，已有任务直接做。只有链接且意图不清时，先问是否在本机搭建。
 
+## 仓库怎么用
+
+| 现在要做什么 | AI 只需先读 |
+|---|---|
+| 接到仓库链接，搭好工作区 | [START.md](START.md) |
+| 还没想好第一件事 | [FIRST_TASK.md](FIRST_TASK.md) |
+| 回来继续、整理或回顾 | [FOLLOW_UP.md](FOLLOW_UP.md) |
+| 需要读资料、改稿、保存或核对 | [FIRST_RUN.md 的对应小节](FIRST_RUN.md) |
+
+[AGENTS.md](AGENTS.md) 是给 AI 的总入口。你直接聊天就行。仓库放方法和模板，个人资料放在你电脑上独立的「我的助理」里。
+
 ## 我需要自己做什么？
 
 1. 用已经登录、能读写本机文件并运行程序的桌面 AI 发送上面这句话。系统询问权限时，由你决定是否允许。
@@ -20,7 +31,7 @@
 
 > 默认只搭好工作区，原文件留在原处。需要本机 Python 3.10+，AI 会先检查现有环境，缺少时说明原因，征得同意再协助安装。无需单独申请模型密钥、安装 Git 或 Obsidian。只有网页聊天时，可以先用口述做草稿，手动保存交接，网页无法替你在电脑上建库。
 
-**已有「我的助理」**　直接让 AI 打开原文件夹，不要再建一份。使用空白 ZIP 时才需完整解压到新位置，打开「开始使用.html」。用 Obsidian 看笔记时只打开内层「我的知识库」。
+**已有「我的助理」**　直接让 AI 打开原文件夹，不要再建一份。使用空白 ZIP 时完整解压到新位置，让现有 AI 打开外层「我的助理」。用 Obsidian 看笔记时只打开内层「我的知识库」。
 
 ## 刚搭好，还不知道能做什么？
 
@@ -42,7 +53,24 @@
 
 [看看助理如何引导第一件事](FIRST_TASK.md) · [已装好，怎么继续](FIRST_RUN.md)
 
-## 明天和下周怎么用
+## 做完第一件事，下次说“我回来了”
+
+在同一个「我的助理」里新开对话就能说。你可以说“我回来了”，也可以直接点名继续哪件事。只有一件事就直接接着做。有好几件时，可以说“帮我一起看看，今天只有十分钟”。如果已经有具体任务，就直接做这件。
+
+比如你正在准备第一次出摊。
+
+| 你回来时 | 助理会先帮你做什么 |
+|---|---|
+| 第二天，只剩十分钟 | 找到最新清单，看到摊位号和插座还没定，直接写好一条可以问主办方的消息。不会替你发出去。 |
+| 第三天，收到参展须知 | 只用你同意过的资料，把现用稿、已确认信息、待核对项和出处整理在一页里。你同意后单独留在「主题」，原件和现用稿不动。 |
+| 一周后 | 分清哪些只是写了，哪些实际用过。你说“先列没确认的事，我就不怕漏了”，助理会问下次要不要沿用这个顺序。 |
+| 下一次出摊 | 只复用你认过的清单顺序。新的地点、物品和日期用这一次的信息。随时可以说“以后别这样排了”。 |
+
+从第一条有效记录起按自然日算。中间几天没来，不用补打卡。当天有截止时间先做急事。等回复、暂停和已完成的事不催。你允许记下看过的日期后，同一范围的周回顾七天内不会自动重复。回访在你发起对话时发生，关掉聊天后不会主动发通知。
+
+[桌面 AI 如何接续、整理和复盘](FOLLOW_UP.md) · [旧版在副本上升级](DEPLOYMENT.md)
+
+### 有明确想法，也能直接说
 
 - **记住我的重点**　「这周的目标是完成试讲。平时每天有 20 分钟。先给我看你准备记住什么。」以后随时可以说「让我看看你记了什么，去掉时间限制」。
 - **帮我选一件**　「今天我只有 15 分钟。看看已经登记的事，先做什么？能直接做的先帮我起草。」有明确的近期截止时间和估时，助理才更好判断。等回复或资料有问题的会单列。
@@ -76,282 +104,4 @@
 
 </details>
 
-<details>
-<summary>开发者说明、可选工具与旧版个人档案</summary>
-
-# Obsidian AI Project Management
-
-A portable Agent Skill for using an Obsidian vault as the canonical project context for AI work.
-
-It gives an agent a small, auditable workflow:
-
-```text
-project card -> 2–3 current evidence files -> one judgment -> one artifact -> verification -> result receipt
-```
-
-The package is designed to work with Codex, Claude Code, and other agents that support the open Agent Skills format. It does not require a particular router, dashboard, model provider, or second project database.
-
-## What it includes
-
-- bounded context and progressive disclosure;
-- a canonical project-card contract;
-- a portable context package and result receipt;
-- temporary four-file change packages for high-impact work;
-- a source → candidate → reviewed asset → application knowledge pipeline;
-- a dependency-free executable `init → ingest → review → query → record-result`
-  canary loop with private raw snapshots and cited receipts;
-- a bounded first-run `profile_scan.py` that discovers common document roots,
-  previews scope, excludes sensitive/cache paths, extracts text from Markdown,
-  text, JSON/CSV/YAML/HTML and common OOXML documents, and builds reviewable
-  personal-background/project-map candidates;
-- a research-backed knowledge-base methods baseline covering PARA, Zettelkasten,
-  local-first vaults, hybrid retrieval, context layers, review queues, and
-  graph/RAG boundaries;
-- an optional source-ingest adapter for local files, Feishu, Baidu Netdisk, and document parsers;
-- a dependency-free WeChat Moments JSON/JSONL adapter that stages private, unreviewed Obsidian candidates;
-- provenance, freshness, contradiction, and token-budget retrieval guidance;
-- a dated GitHub and public X/Twitter community-research snapshot;
-- privacy and host-adaptation guidance;
-- source attribution for Spec Kit, OpenSpec, Superpowers, and Agent Skills.
-
-## Optional developer installation from this checkout
-
-Requirements: Git and Python 3.10 or newer. The package uses only the Python
-standard library; the version requirement is for validation and the local
-knowledge-loop runner.
-
-```bash
-cd obsidian-ai-project-management
-cat VERSION
-python3 --version
-scripts/verify.sh
-scripts/install.sh \
-  --target "$HOME/.codex/skills/obsidian-ai-project-management"
-```
-
-For Claude Code, use
-`"$HOME/.claude/skills/obsidian-ai-project-management"` as the install target.
-If upgrading, add `--replace`; the previous copy is moved to a timestamped
-backup. The installer does not edit host configuration or restart the agent.
-After installation, start a new agent session and explicitly ask it to use
-`obsidian-ai-project-management` with one selected Markdown folder. Confirm the
-Skill is loaded before asking it to ingest personal material.
-
-Then configure the host adapter with the user's Obsidian vault root and
-project-card directory. Start with one real project card and one current
-evidence file before enabling automatic routing or writeback. The skill does
-not assume that a host exposes a checkpoint command; without one, it returns a
-proposed payload for review.
-
-The smallest context package looks like this:
-
-```yaml
-context_version: 2
-project_card: "/path/to/vault/projects/example.md"
-owner_project: "Example project"
-intent: "Continue the current project"
-requested_artifact: "One visible result"
-acceptance:
-  pass: "The result can be opened and verified"
-writeback: "checkpoint_preview"
-```
-
-## Optional legacy profile for a separate staging area
-
-For a separate, opt-in personal profile only, the legacy scanner looks
-for common document roots under the user's home directory (Desktop, Documents,
-Downloads, Pictures, Obsidian, and AI workspace), plus any explicitly supplied
-folder. It shows a private scope preview before it reads document contents.
-
-```bash
-python3 scripts/profile_scan.py plan \
-  --workspace /path/to/private-staging/profile
-python3 scripts/profile_scan.py status \
-  --workspace /path/to/private-staging/profile
-```
-
-Inspect `scan-plan.json` and its root/count summary. After the person confirms
-the scope, collect the selected sources:
-
-```bash
-python3 scripts/profile_scan.py collect \
-  --workspace /path/to/private-staging/profile \
-  --confirm-scope
-```
-
-This reuses the existing immutable raw/candidate staging loop and writes two
-unreviewed candidates: a personal-background candidate and a project-map
-candidate. It excludes credentials, `.env` files, SSH/Keychain/browser/WeChat
-data, caches, binaries, and oversized files by default. DOCX/PPTX/XLSX visible
-text is extracted locally with the standard library; PDF and image files are
-reported in the preview as metadata-only and are not parsed in this release.
-
-Read both candidate files, then approve them together:
-
-```bash
-python3 scripts/profile_scan.py review-profile \
-  --workspace /path/to/private-staging/profile \
-  --decision approve \
-  --confirm
-python3 scripts/profile_scan.py context \
-  --workspace /path/to/private-staging/profile \
-  --context-budget 12000
-```
-
-The scanner produces source-cited drafts and heuristic categories; it does not
-replace the agent's synthesis. Have Codex read the source candidates in batches,
-correct the personal background/project map using evidence, and show the draft
-for a human accuracy check before approval. To make future Codex sessions
-automatically discover the approved profile, install a managed pointer into
-the user's global Codex instructions after approval:
-
-```bash
-python3 scripts/profile_scan.py install-codex-context \
-  --workspace /path/to/private-staging/profile --confirm
-```
-
-This preserves existing `~/.codex/AGENTS.md` rules and creates a timestamped
-backup. To remove only the managed block later:
-
-```bash
-python3 scripts/profile_scan.py remove-codex-context --confirm
-```
-
-Approval creates the stable private files
-`knowledge/profile-context.md`, `knowledge/project-map.md`, and
-`knowledge/profile-context.json`. A later Codex turn should read the bounded
-`context` output together with the current canonical project card. The context
-pack contains source citations and unknowns; it does not replace a current
-project card or the user's latest instruction. The package never edits the
-original files or writes the host's canonical Obsidian Vault automatically.
-
-For source collection, read [references/ingest-adapter.md](references/ingest-adapter.md)
-and use the sibling `obsidian-knowledge-ingest` adapter. It stages manifests and
-candidates without changing the canonical vault. Connector OAuth, parser
-dependencies, and platform scopes remain explicit host configuration.
-
-For architecture decisions, read
-[references/methods-benchmark.md](references/methods-benchmark.md). It records
-what mature personal-knowledge and RAG projects actually do, which parts this
-Skill adopts, and which heavier components stay deferred until a real canary
-proves they are needed.
-
-For the latest public ecosystem comparison, read
-[references/community-research-2026-09-30.md](references/community-research-2026-09-30.md).
-GitHub stars, README claims, and public social posts are discovery signals;
-they do not replace a clean friend-vault canary.
-
-## Run The Functional Canary
-
-The repository now contains a small runnable loop that proves the core
-knowledge lifecycle without installing a vector database or sending files to a
-cloud service:
-
-```bash
-python3 scripts/knowledge_loop.py init --workspace /path/to/private-staging
-python3 scripts/knowledge_loop.py status --workspace /path/to/private-staging
-python3 scripts/knowledge_loop.py ingest \
-  --workspace /path/to/private-staging \
-  --source /path/to/explicit/source-folder \
-  --label friend-vault
-```
-
-Review one emitted file under `candidates/`, then approve it explicitly:
-
-```bash
-candidate_path="PASTE_ONE_FULL_CANDIDATE_PATH_HERE"
-python3 scripts/knowledge_loop.py review \
-  --workspace /path/to/private-staging \
-  --candidate "$candidate_path" \
-  --decision approve \
-  --summary "人工确认的可复用结论"
-```
-
-Replace the variable value with one complete path from the `candidates` array
-printed by `ingest` (for example, `candidates/<filename>.md`). Do not prepend
-`candidates/` a second time.
-
-Query approved assets and record whether the result was useful:
-
-```bash
-python3 scripts/knowledge_loop.py query \
-  --workspace /path/to/private-staging \
-  --query "来源正文中出现的关键词"
-python3 scripts/knowledge_loop.py record-result \
-  --workspace /path/to/private-staging \
-  --receipt receipts/query-<id>.json \
-  --project "当前项目" \
-  --result "实际采用后的结果" \
-  --result-observed unknown \
-  --decision-changed unknown \
-  --human-usefulness unknown
-```
-
-At any point, `status` is a read-only view of the next lifecycle step. The
-same result is available as `next`; neither command creates a workspace or
-changes the manifest. A new workspace reports `init`, an ingested candidate
-reports `review`, an approved asset reports `query`, and an unrecorded query
-receipt reports `record-result`.
-
-The `knowledge_loop.py` runner still reads an explicitly selected file or
-folder, while `profile_scan.py` provides the bounded common-root discovery
-entry point above. Both keep raw snapshots and candidates private and do not
-modify canonical Obsidian notes. Check the query receipt's citations before recording an outcome; set
-`human-usefulness` to `useful` or `not_useful` only after a person judges the
-result. The agent can summarize and categorize selected sources into
-reviewable candidates; the runner itself preserves source text and does not
-autonomously summarize it. Keep the staging workspace separate from the
-canonical vault. Start with a small, non-sensitive folder and expand only
-after reviewing the first results. This is a bounded profile scan, not an
-unrestricted full-disk reader; the live-WeChat reader, semantic index, graph
-backend, OCR, and automatic canonical writeback are not silently enabled.
-
-For a user's own exported WeChat Moments, use the portable adapter:
-
-```bash
-python3 scripts/moments_to_candidate.py \
-  --input /path/to/moments.json \
-  --output-dir /path/to/private-staging/wechat-moments \
-  --self-name "Your nickname"
-```
-
-It accepts exported JSON or JSONL and emits a normalized JSONL file, a
-SHA-256 manifest, and an unreviewed candidate Markdown note. See
-[references/wechat-moments.md](references/wechat-moments.md) for the current
-GitHub source matrix and the boundary between an export tool and this Skill.
-Raw WeChat databases, running-process extraction, and automatic canonical
-vault writes are intentionally outside the portable package.
-
-Validate a checkout with the included command:
-
-```bash
-scripts/verify.sh
-```
-
-GitHub Actions additionally runs Anthropic's upstream Agent Skills validator
-from a pinned source and verifies its SHA-256.
-
-For a dependency-free local check and an explicit host install with a
-timestamped replacement backup, use [DEPLOYMENT.md](DEPLOYMENT.md):
-`scripts/verify.sh` and `scripts/install.sh`.
-
-## Privacy
-
-The public package contains placeholders only. Keep personal vault paths, customer information, credentials, local service URLs, and host-specific commands in a separate ignored adapter.
-
-## License
-
-This integration package is released under the [MIT License](LICENSE). The
-upstream projects listed in the attribution table keep their own licenses; see
-[references/source-methods.md](references/source-methods.md) and check each
-upstream repository before copying code or extending this skill.
-
-## Before Publishing A Vault Adapter
-
-Keep private vault paths, customer information, credentials, local service
-URLs, and host-specific commands in an ignored adapter such as
-`private-adapter/`. Publish this portable package separately from any personal
-Obsidian vault. Run the skill validator and a repository-wide secret/path scan
-before pushing.
-
-</details>
+[开发者指南](references/developer-guide.md) · [方法与来源](references/source-methods.md) · [MIT 许可证](LICENSE)

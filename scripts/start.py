@@ -16,8 +16,7 @@ if sys.version_info < (3, 10):
 import assistant as app
 
 ROOT = Path(__file__).resolve().parents[1]
-WELCOME = "开始使用.html"
-VERSION = "0.12.0-rc4"
+VERSION = "0.12.0-rc5"
 
 
 def run(script, work, *arguments):
@@ -44,11 +43,10 @@ def source_files():
         if not path.is_file() or not path.stat().st_size:
             raise ValueError("源码不全，请重新获取同一提交的完整目录。")
         files[name] = path.read_bytes().replace(b"\r\n", b"\n")
-    guide = app.local(ROOT, "assets/" + WELCOME).read_bytes()
-    if (files["VERSION"].decode().strip() != VERSION or VERSION.encode() not in guide
+    if (files["VERSION"].decode().strip() != VERSION
             or VERSION.encode() not in files["FIRST_RUN.md"]):
         raise ValueError("代码与说明版本不一致，请重新获取同一提交。")
-    return files, guide
+    return files
 
 
 def destination(requested):
@@ -135,7 +133,7 @@ def exercise(work, files):
 
 def prepare(args):
     work = destination(args.workspace)
-    files, guide = source_files()
+    files = source_files()
     known = existing(work, files)
     state = "reused" if known else "would_create"
     if not args.check:
@@ -146,8 +144,7 @@ def prepare(args):
             with tempfile.TemporaryDirectory(dir=work.parent, prefix=".assistant-new-") as temp:
                 new = Path(temp).resolve() / "ready"
                 run(ROOT / "scripts/assistant.py", new, "init")
-                app.put(new / WELCOME, guide.decode("utf-8"))
-                if not existing(new, files) or (new / WELCOME).read_bytes() != guide:
+                if not existing(new, files):
                     raise ValueError("新工作区未能回读，请核对文件权限。")
                 if run(new / ".tools/assistant.py", new, "day")["registered"] != 0:
                     raise ValueError("新工作区应为空。")
@@ -165,16 +162,15 @@ def prepare(args):
             if not existing(work, files):
                 raise ValueError("未找到刚创建的工作区，请先核对位置。")
             state = "created"
-    welcome = app.local(work, WELCOME)
     homepage = app.local(work, app.VAULT + "/" + app.HOME)
     return dict(state=state, version=VERSION, workspace=str(work),
-                start=str(welcome if not known or welcome.is_file() else homepage),
+                start=str(homepage),
                 homepage=str(homepage), assistant=str(work / ".tools/assistant.py"),
                 frameworks=list(app.FRAMEWORKS), check_only=args.check,
                 sample_check="not_run" if args.check else "passed",
                 first_task=None if args.check else app.first_task.after_setup(known),
                 next="仅检查，未写入。" if args.check else
-                     "给出入口，读 .tools/FIRST_TASK.md。在同一条回复直接做已有任务，或只问一个贴近本人生活的问题。")
+                     "用当前对话接着做，入口为知识库首页。首次读 .tools/FIRST_TASK.md，回来接续读 .tools/FOLLOW_UP.md。")
 
 
 if __name__ == "__main__":

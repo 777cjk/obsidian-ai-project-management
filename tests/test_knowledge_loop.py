@@ -13,7 +13,8 @@ SCRIPT = ROOT / "scripts" / "knowledge_loop.py"
 
 class KnowledgeLoopTests(unittest.TestCase):
     def test_review_examples_use_full_ingest_path_without_reprefixing(self):
-        for document in ("README.md", "SKILL.md"):
+        self.assertIn("](references/developer-guide.md)", (ROOT / "README.md").read_text(encoding="utf-8"))
+        for document in ("references/developer-guide.md", "SKILL.md"):
             text = (ROOT / document).read_text(encoding="utf-8")
             self.assertIn('candidate_path="PASTE_ONE_FULL_CANDIDATE_PATH_HERE"', text)
             self.assertIn('--candidate "$candidate_path"', text)
