@@ -16,6 +16,20 @@ def fingerprint(data):
     return loop.digest_text(json.dumps(data, sort_keys=True, ensure_ascii=False))
 
 
+def valid_entry(entry, heading):
+    prefix, marker, rest = entry.partition("<!-- entry ")
+    header, gap, body = rest.partition("\n\n")
+    return bool(marker and gap and prefix.rstrip() == "# " + heading
+                and header.startswith(loop.digest_text(body)[:20] + " -->\n## ")
+                and len(header.splitlines()) == 2)
+
+
+def current_text(entry):
+    # A historical declaration in a save receipt may since have been revoked.
+    # Only the current 工作标准 file determines which rules are still active.
+    return entry.split("\n\n复用范围　", 1)[0][:2400]
+
+
 def previous(handoff, stage, local):
     found = RECORD.search(handoff)
     if not found:

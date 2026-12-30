@@ -64,7 +64,7 @@ foreach ($dir in @("agents", "assets", "references", "scripts", "examples", "tes
     $source = Join-Path $Root $dir
     if (-not (Test-Path -LiteralPath $source -PathType Container)) { continue }
     foreach ($item in (Get-ChildItem -LiteralPath $source -Recurse -File)) {
-        if ($item.Extension -notin @(".py", ".md", ".ps1", ".sh", ".yaml", ".yml", ".txt", ".json", ".csv")) { continue }
+        if ($item.Extension -notin @(".py", ".md", ".ps1", ".sh", ".yaml", ".yml", ".txt", ".json", ".csv", ".html")) { continue }
         if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "请使用无链接的干净源码目录。" }
         $Files += $item.FullName.Substring($Root.Length + 1)
     }

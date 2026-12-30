@@ -6,45 +6,57 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>开始使用 · 我的助理</title>
 <style>
-:root{--paper:#f8f6ef;--ink:#222f29;--pine:#205641;--muted:#59635a;--line:#d9dcd1;--rust:#994b2a}
+:root{--paper:#f8f6ef;--ink:#222f29;--pine:#205641;--sage:#e8efe6;--muted:#566158;--line:#d9dcd1;--rust:#974725;--sheet:#fffefa}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
-main{width:min(850px,90%);margin:0 auto;padding:clamp(18px,4vh,44px) 0 32px}
-header,.brand,.actions,nav{display:flex;align-items:center}
-header{justify-content:space-between;padding-bottom:15px;border-bottom:1px solid var(--line)}
+main{width:min(850px,91%);margin:0 auto;padding:clamp(18px,3.6vh,42px) 0 32px}
+header,.brand,.actions,.modes,.heading,h2,nav,.stages{display:flex;align-items:center}
+header{justify-content:space-between;padding-bottom:13px;border-bottom:1px solid var(--line)}
 .brand{gap:11px;color:var(--pine);font-weight:700;font-size:18px;letter-spacing:.07em}
 small{font-size:13px;color:var(--muted)}
 h1,h2,p{margin:0}
-h1{margin:clamp(24px,4vh,46px) 0 23px;font:600 clamp(28px,4vw,40px)/1.35 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:.02em}
-.steps{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-bottom:25px}
-h2{display:flex;align-items:center;gap:12px;font-size:18px;line-height:1.5}
-h2 span{font:italic 21px/1.2 Georgia,serif;color:var(--rust)}
+.heading{justify-content:space-between;flex-wrap:wrap;gap:14px;margin:clamp(20px,3.6vh,38px) 0 22px}
+h1{font:600 clamp(27px,3.6vw,38px)/1.35 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:.02em}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none;min-height:42px;line-height:1.4}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #b75e2f;outline-offset:3px}
+.modes{background:var(--sheet);border:1px solid var(--line);padding:3px;border-radius:11px}
+.modes button{padding:7px 16px;color:var(--muted);font-size:15px;border-radius:8px;min-height:38px}
+.modes button[aria-pressed=true]{background:var(--pine);color:white;font-weight:600}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-bottom:23px}
+h2{gap:12px;font-size:18px;line-height:1.5}
+h2 span{font:italic 21px/1.2 Georgia,serif;color:var(--rust);flex:0 0 23px}
 .steps p{margin:6px 0 0 35px;color:var(--muted);font-size:15px}
 b{font-weight:600;color:var(--ink)}
-.sheet{background:#fffefa;border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 14px #2e3f2905;padding:23px 29px 22px}
-nav{gap:30px;border-bottom:1px solid var(--line);margin:8px 0 16px}
-button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
-button:focus-visible,[tabindex]:focus-visible{outline:3px solid #c47843;outline-offset:3px}
-nav button{padding:11px 1px 9px;font-size:15px;border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--muted)}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 14px #2e3f2905;padding:22px 29px}
+nav{gap:clamp(12px,3vw,36px);flex-wrap:wrap;border-bottom:1px solid var(--line);margin:8px 0 16px}
+nav button{padding:10px 1px 9px;font-size:15px;border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--muted)}
 nav button[aria-pressed=true]{color:var(--pine);font-weight:700;border-color:currentColor}
-nav button:hover{color:var(--pine)}
-#prompt{line-height:1.85;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+button[aria-pressed=false]:hover{color:var(--pine);background:var(--sage)}
+.stages{gap:6px;margin:0 0 14px}
+.stages button{padding:5px 14px;border-radius:7px;color:var(--muted);font-size:14px;min-height:38px}
+.stages button[aria-pressed=true]{color:var(--pine);background:var(--sage);font-weight:700}
+.stages span{color:#939b8c}
+#prompt{line-height:1.85;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .actions{gap:16px;margin:17px 0;flex-wrap:wrap}
 #copy{display:inline-flex;justify-content:center;align-items:center;gap:9px;padding:11px 22px;background:var(--pine);border-radius:8px;color:white;font-weight:600}
 #copy:hover{background:#133e30}
 #status{font-size:14px;color:var(--muted)}
 #next{font-size:15px;padding-top:15px;border-top:1px dashed var(--line);color:var(--muted)}
-footer{margin:20px 2px 0;color:var(--muted);font-size:14px}
+footer{margin:19px 2px 0;color:var(--muted);font-size:14px}
 footer p+p{margin-top:5px}
-@media(max-width:660px){
-main{width:91%}header{padding-bottom:11px}.brand{font-size:16px;gap:7px}small{font-size:12px}
-h1{font-size:clamp(22px,6.8vw,30px);margin:18px 0}
-.steps{grid-template-columns:1fr;gap:14px;margin-bottom:18px}
-.steps p{margin-top:3px}h2{font-size:17px}.sheet{padding:18px 16px}
-nav{gap:0;justify-content:space-between;margin:5px 0 12px}nav button{font-size:14px}
+@media(max-width:730px){
+header{padding-bottom:11px}.brand{font-size:16px;gap:7px}small{font-size:12px}
+.heading{margin:18px 0;gap:12px}h1{font-size:clamp(23px,6vw,30px)}
+.modes{width:100%}.modes button{flex:1;padding:5px}
+.steps{grid-template-columns:1fr;gap:13px;margin-bottom:18px}
+.steps p{margin-top:3px}h2{font-size:17px}.sheet{padding:17px 15px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:0 4px;margin:6px 0 12px}nav button{font-size:14px;padding:7px 0}
+.stages{justify-content:space-between;gap:2px;margin-bottom:10px}.stages button{font-size:13px;padding:5px 4px;flex:1}.stages span{font-size:12px}
 #prompt{font-size:15px;line-height:1.75}.actions{gap:7px;margin:12px 0}#copy{width:100%}#status{font-size:13px}#next{font-size:14px}
 }
 </style>
+<noscript><style>.modes,nav,.stages,.actions,#next{display:none}#prompt{margin-top:12px}</style></noscript>
 </head>
 <body>
 <main>
@@ -57,72 +69,188 @@ nav{gap:0;justify-content:space-between;margin:5px 0 12px}nav button{font-size:1
 <path d="M7 20q6 0 10 3m20-3q-6 0-10 3"/>
 </svg>我的助理
 </div>
-<small>本地验证版 · 0.12.0-rc1</small>
+<small>本地验证版 · 0.12.0-rc2</small>
 </header>
-<h1>第一次用，先试一件小事</h1>
-<div class="steps">
+<div class="heading">
+<h1>从一条读书邀请开始</h1>
+<div class="modes" role="group" aria-label="我用哪种 AI">
+<button type="button" aria-pressed="true">桌面 AI</button>
+<button type="button" aria-pressed="false">网页聊天</button>
+</div>
+</div>
+<div class="steps" id="desktop">
 <section>
-<h2><span>01</span>完整解压压缩包</h2>
-<p>在电脑上选个独立的本地位置，完整解压 ZIP。避开云盘、旧知识库和同名文件夹。</p>
+<h2><span>01</span>完整解压「我的助理」</h2>
+<p>在电脑本地选个新位置，完整解压 ZIP。避开云盘、旧知识库和同名文件夹。</p>
 </section>
 <section>
-<h2><span>02</span>用桌面 AI 打开「我的助理」</h2>
-<p>用已登录、能读写本机文件的桌面 AI，选「打开文件夹」，打开含有本页的<b>外层文件夹</b>。</p>
+<h2><span>02</span>用桌面 AI 打开外层文件夹</h2>
+<p>登录后用「打开文件夹」选含本页的<b>「我的助理」</b>。如果 AI 不能读写文件或运行 Python 3.10+，切到「网页聊天」。</p>
+</section>
+</div>
+<div class="steps" id="web" hidden>
+<section>
+<h2><span>01</span>打开平时用的聊天网页</h2>
+<p>手机也能试。只把愿意分享的文字贴进去，不需要上传文件夹。网页聊天看不到你的本机工作区。</p>
+</section>
+<section>
+<h2><span>02</span>准备一条空白备忘录</h2>
+<p>每次把<b>最新稿和交接</b>一起手动保存。下次新开聊天，先贴这两样，再问下一步。</p>
 </section>
 </div>
 <section class="sheet">
-<h2><span>03</span>选一件事，复制给桌面 AI</h2>
+<h2><span>03</span><b id="destination">选一件事，复制给桌面 AI</b></h2>
 <nav aria-label="选择要试的事">
-<button type="button" aria-pressed="true">写邀请</button>
-<button type="button" aria-pressed="false">整理电脑</button>
-<button type="button" aria-pressed="false">推进项目</button>
+<button type="button" aria-pressed="true" data-scene="invite">写邀请</button>
+<button type="button" aria-pressed="false" data-scene="day">今日优先</button>
+<button type="button" aria-pressed="false" data-scene="week">七天复盘</button>
+<button type="button" aria-pressed="false" data-scene="files">整理电脑</button>
+<button type="button" aria-pressed="false" data-scene="project">推进项目</button>
+<button type="button" aria-pressed="false" data-scene="talk">练表达</button>
 </nav>
-<p id="prompt" tabindex="0"><span>请先读 AGENTS.md 和 .tools/FIRST_RUN.md，确认这里是已有的「我的助理」工作区，不要重新建库。</span><span id="task">用虚构的「读书分享会」试写一条发给朋友的邀请，周五晚 7 点，地点待定。请把草稿保存在这个工作区，告诉我在哪儿看，不要发出去。</span></p>
+<div class="stages" role="group" aria-label="读书分享会练习步骤">
+<button type="button" aria-pressed="true">① 写初稿</button><span aria-hidden="true">›</span>
+<button type="button" aria-pressed="false">② 改时间</button><span aria-hidden="true">›</span>
+<button type="button" aria-pressed="false">③ 明天找稿</button>
+</div>
+<p id="prompt" tabindex="0"><span id="prefix">请先读 AGENTS.md 和 .tools/FIRST_RUN.md，核对 Python 3.10+，接续已有的「我的助理」，不要重新建库。默认不读工作区外的资料。</span><span id="task">用虚构的「读书分享会」试写一条给朋友的邀请，周五晚 7 点，地点待定。请把草稿保存在工作区，重开核对后告诉我文件位置，不要发送。</span></p>
 <div class="actions">
 <button type="button" id="copy">
 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-<rect x="7" y="6" width="11" height="12" rx="2"/><path d="M4 14a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/>
+<rect x="7" y="6" width="11" height="12" rx="2"/><path d="M4 14a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2-2"/>
 </svg>复制这段话</button>
 <span id="status" role="status">粘贴到桌面 AI 的聊天框里发送，无需输入命令。</span>
 </div>
-<p id="next"><b>写好后，试试改时间。</b> 对它说「改到周六，其他不变，保存新版」。再用同一文件夹开个新聊天，问「读书分享会什么时候、在哪儿？」看它能否找到新版，答出周六晚 7 点、地点待定。</p>
+<p id="next"><b id="check">第一天，先打开初稿看看。</b> <span id="tip">确认周五晚 7 点、地点待定。再点「② 改时间」，把第二段话发到同一聊天。</span></p>
+<noscript>
+<p>请手动选中上文复制。改到周六时，请 AI 另存新版。第二天在同一文件夹新开聊天，先请它找到最新稿再报时间和地点。</p>
+<p>只用网页时，把活动要求贴给 AI 试写，自己把稿件、改动和待办存入备忘录，下次贴回新聊天。</p>
+</noscript>
 </section>
 <footer>
-<p><b>资料范围</b>　本页离线显示，不访问电脑里的其他文件，也不调用模型。桌面 AI 可能把看到的文件名和内容发给它的模型，请先用虚构或脱敏资料。</p>
-<p><b>运行条件</b>　让 AI 检查能否运行 Python 3.10 或更高版本。缺少环境时，先口述做一份普通草稿，暂时不能算已接上工作区。</p>
-<p><b>查看笔记</b>　Obsidian 可选。只用它打开内层「我的知识库」，从「从这里开始.md」读起。</p>
+<p><b>资料范围</b>　本页离线可用，不读其他文件，不调用 API，也没有后台自动同步。AI 服务可能处理它看到的文件名和内容，请先用虚构或脱敏资料。</p>
+<p id="notes"><b>查看笔记</b>　Obsidian 可选。用它打开内层「我的知识库」，从「从这里开始.md」读起。</p>
 </footer>
 </main>
 <script>
-const promptText = document.getElementById('prompt');
-const task = document.getElementById('task');
-const next = document.getElementById('next');
-const statusText = document.getElementById('status');
-const hint = statusText.textContent;
-const choices = document.querySelectorAll('nav button');
-const scenes = [
-  [task.textContent, next.textContent],
-  ['只列我主目录第一层可选的个人文件夹，等我选定并同意后，才按类型盘点所选范围的文件名和大小。读正文前必须让我另选文件并明确确认。保留原件，禁止上传、移动、改名或删除。',
-   '先看它停在哪里。 你应该只看到可选的文件夹名称。若桌面 AI 无权查看主目录，可以自己告诉它一个小文件夹的位置。'],
-  ['帮我推进虚构的「小店周末上新」项目。新品照片已拍好，价格还没定。请只根据这两条信息写一份简短进度，列出下一步，保存在这个工作区并告诉我位置。不要发布。',
-   '试着接着做。 在同一文件夹新开聊天，问「小店周末上新还有什么没定？」看它能否找到刚才的记录，指出价格待定。']
-];
+const byId = id => document.getElementById(id);
+const modes = document.querySelectorAll('.modes button');
+const scenes = document.querySelectorAll('nav button');
+const stages = document.querySelectorAll('.stages button');
+const promptText = byId('prompt');
+const statusText = byId('status');
+const desktopPrefix = byId('prefix').textContent;
+const webPrefix = '只根据我在聊天里提供的文字帮我，不访问电脑。';
+const desktopHint = statusText.textContent;
+const webHint = '粘贴到网页聊天框，回复后自己保存交接。';
+const titles = {
+  invite: '从一条读书邀请开始',
+  day: '今天只有 20 分钟，先做什么？',
+  week: '过去七天，哪件事值得再做？',
+  files: '从一个小文件夹开始',
+  project: '把下一步说清楚',
+  talk: '把一句话说给朋友听'
+};
+// 每组依次为要复制的话、核对提示和下一步。练习答案留在提示区。
+const examples = {
+  invite: [
+    [
+      [byId('task').textContent, byId('check').textContent, byId('tip').textContent],
+      ['请为虚构的「读书分享会」写一条给朋友的邀请，周五晚 7 点，地点待定。末尾附一小段交接，写明活动名、时间、待定项和下一步，供我手动保存。不要发送。',
+       '第一天，把初稿和交接复制到备忘录。', '点「② 改时间」，在同一聊天里继续。']
+    ],
+    [
+      ['先找到「读书分享会」的初稿。只把周五改到周六，其他不变。保留初稿，另存新版并读回核对。告诉我两份稿子的位置，不要发送。',
+       '请打开两份稿子核对。', '旧稿应是周五，新稿应是周六晚 7 点，地点仍待定。第二天点「③ 明天找稿」。'],
+      ['把刚才「读书分享会」的周五改到周六，其他不变。给我完整新版，另附更新后的交接，写清改动、待定项和下一步。不要发送。',
+       '在备忘录里另存新版和新交接。', '保留初稿，标清哪份最新。第二天点「③ 明天找稿」。']
+    ],
+    [
+      ['请先找到并打开「读书分享会」最新保存的邀请稿，告诉我文件位置、活动时间和还有什么没定。找不到就告诉我，别猜，也不要重写。',
+       '第二天，在同一文件夹新开聊天再发送。', '核对它找到的文件，应是周六晚 7 点、地点待定的新版。只答对时间还不够。'],
+      ['先从我贴的稿件和交接里找出「读书分享会」最新版。引用原句，说说活动时间和还有什么没定。缺资料就问我，不要猜。',
+       '第二天，新开聊天，先贴新版和交接。', '把这段话一起发过去。它应能从你贴的内容里找出周六晚 7 点、地点待定。']
+    ]
+  ],
+  day: [
+    ['我今天只有 20 分钟，先做什么？请核对我确认过的目标、截止时间和已有工作的下一步，只选一件，说明为什么、先做什么、做到哪儿就停。信息不够先问我。',
+     '先看这件事能不能在 20 分钟内推进。', '没有工作记录时，直接告诉它手里的两件事和已知期限。'],
+    ['我今天只有 20 分钟，先做什么？请根据我贴的目标、待办和期限，只选一件，说明理由、第一步和停在哪儿。缺信息先问我，最后留一句交接。',
+     '一起贴上两件待办和已知期限。', '做完后，把实际进度和下一步补进备忘录。']
+  ],
+  week: [
+    ['请复盘最近七天，把写过的草稿和我确认真实采用的成果分开。只从我确认采用的经历中提炼一条可复用的做法，证据不足先问我。新增或停用任何做法前，逐条等我明确同意。',
+     '做过和用过分开看。', '告诉它哪一版实际用了、结果怎样。想停用某条时，说清「以后不用这条了」，让它核对具体做法。'],
+    ['根据我贴的七天记录，区分写过和实际采用。只从我确认真实采用的经历中提炼做法，没证据先问我。新增或停用都要我逐条同意，再给我一段更新后的交接。',
+     '把七天的交接和实际结果一起贴上。', '自行保留同意复用的做法，给停用的那条标明日期，下次一起贴回。']
+  ],
+  files: [
+    ['我想整理电脑。先说明会看到哪些信息，等我同意后，只列主目录第一层可选文件夹。等我选定并同意后，再按类型整理所选范围的文件名和大小，不读正文。由我另选文件，预览范围并再次同意后才导入正文。保留原件，不移动、不改名、不删除。',
+     '每一步都由你选范围。', '第一次同意后只看文件夹名称。盘点后可以停下，不必导入任何文件。'],
+    ['我会手动贴几条脱敏的文件名和大小。请只按文件类型分组，标出看不准的项，给我一份可保存的清单。不要推测正文，也不要改动任何文件。',
+     '网页只能帮你整理贴出的清单。', '若要实际盘点电脑，切到「桌面 AI」。不要把私人目录或原件上传到聊天里。']
+  ],
+  project: [
+    ['帮我推进虚构的「小店周末上新」。新品照片已拍好，价格还没定。只根据这两点写一份简短进度，列出下一步，保存并重开核对后告诉我位置。不要发布。',
+     '再用同一文件夹新开聊天。', '问「小店周末上新还有什么没定？」看它能否从刚才的记录里找到答案。'],
+    ['帮我推进虚构的「小店周末上新」。新品照片已拍好，价格还没定。请写一段可以手动保存的交接，分清做完的、没定的和下一步。不要发布。',
+     '把交接存进备忘录。', '新开聊天贴回去，再问「小店周末上新还有什么没定？」']
+  ],
+  talk: [
+    ['我想练表达。请先听我用自己的话说一件事，指出一句没说清的地方，只追问一个问题。等我自己再说一遍，再对照两版告诉我哪里更清楚。不要替我编经历或记录为长期偏好。',
+     '先说一句你最近想说的话。', '试试用一个具体的场景代替抽象的评价。'],
+    ['我想练表达。我会说一件事，请找出一句没说清的地方，只问我一个问题。等我自己重说后，对照两版，留一句练习笔记给我保存。不要替我编经历。',
+     '贴一段可以分享的话。', '把自己最终愿意用的那句和练习笔记一起留下。']
+  ]
+};
+let mode = 0;
+let scene = 'invite';
+let stage = 0;
 let revision = 0;
-choices.forEach((button, index) => button.addEventListener('click', () => {
+function selected(group, active) {
+  group.forEach(button => button.setAttribute('aria-pressed', String(button === active)));
+}
+function render() {
   revision++;
-  choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
-  task.textContent = scenes[index][0];
-  const [label, detail] = scenes[index][1].split(/ (.*)/s);
-  const strong = document.createElement('b');
-  strong.textContent = label;
-  next.replaceChildren(strong, ' ' + detail);
-  statusText.textContent = hint;
+  byId('desktop').hidden = byId('notes').hidden = mode === 1;
+  byId('web').hidden = mode === 0;
+  document.querySelector('h1').textContent = titles[scene];
+  document.querySelector('.stages').hidden = scene !== 'invite';
+  byId('destination').textContent = mode ? '选一件事，复制到网页聊天' : '选一件事，复制给桌面 AI';
+  byId('prefix').textContent = mode ? webPrefix : desktopPrefix;
+  const pair = scene === 'invite' ? examples.invite[stage] : examples[scene];
+  const [task, label, tip] = pair[mode];
+  byId('task').textContent = task;
+  byId('check').textContent = label;
+  byId('tip').textContent = tip;
+  statusText.textContent = scene === 'invite' && stage === 2
+    ? (mode ? '新开聊天，先贴新版和交接，再粘贴这段话。' : '在同一文件夹新开聊天，再粘贴这段话。')
+    : (mode ? webHint : desktopHint);
+}
+modes.forEach((button, index) => button.addEventListener('click', () => {
+  mode = index;
+  selected(modes, button);
+  render();
 }));
-document.getElementById('copy').addEventListener('click', async () => {
+scenes.forEach(button => button.addEventListener('click', () => {
+  scene = button.dataset.scene;
+  selected(scenes, button);
+  render();
+}));
+stages.forEach((button, index) => button.addEventListener('click', () => {
+  stage = index;
+  selected(stages, button);
+  render();
+}));
+byId('copy').addEventListener('click', async () => {
   const request = ++revision;
+  const message = promptText.textContent;
   try {
-    await navigator.clipboard.writeText(promptText.textContent);
-    if (request === revision) statusText.textContent = '已复制。回到桌面 AI，粘贴后发送。';
+    await navigator.clipboard.writeText(message);
+    if (request !== revision) return;
+    statusText.textContent = scene === 'invite' && stage === 2
+      ? (mode ? '已复制。新开聊天，先贴新版和交接，再贴这段话。' : '已复制。请在同一文件夹新开聊天，再粘贴。')
+      : (mode ? '已复制。请粘贴到网页聊天。' : '已复制。请粘贴到桌面 AI。');
   } catch {
     if (request !== revision) return;
     statusText.textContent = '请手动选中上文，按 ⌘C 或 Ctrl+C，或长按复制。';
@@ -133,7 +261,7 @@ document.getElementById('copy').addEventListener('click', async () => {
     range.selectNodeContents(promptText);
     selection.removeAllRanges();
     selection.addRange(range);
-    if (selection.toString()) statusText.textContent = '文字已选中，请按 ⌘C 或 Ctrl+C，或长按复制。';
+    if (selection.toString() === message) statusText.textContent = '文字已选中，请按 ⌘C 或 Ctrl+C，或长按复制。';
   }
 });
 </script>

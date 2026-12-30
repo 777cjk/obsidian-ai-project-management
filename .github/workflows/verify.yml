@@ -61,6 +61,9 @@ jobs:
           python -m unittest discover -s tests -p test_unified.py -v
           python -m unittest discover -s tests -p test_catalog.py -v
           python -m unittest discover -s tests -p test_first_use.py -v
+          python -m unittest discover -s tests -p test_first_week.py -v
+          python -m unittest discover -s tests -p test_daily_choice.py -v
+          python -m unittest discover -s tests -p test_reflection.py -v
       - name: Check PowerShell, cmd setup, host installation and resume
         if: runner.os == 'Windows'
         shell: pwsh
