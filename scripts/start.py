@@ -16,7 +16,7 @@ if sys.version_info < (3, 10):
 import assistant as app
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.12.0-rc11"
+VERSION = "0.12.0-rc12"
 
 
 def run(script, work, *arguments):

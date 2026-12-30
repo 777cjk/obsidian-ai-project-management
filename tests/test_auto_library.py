@@ -191,3 +191,52 @@ runpy.run_path({str(self.script)!r}, run_name="__main__")
         for phrase in ("稻田试验", "蓝莓果园", "跳过隐藏目录"):
             self.assertFalse(self.cli("resume", "--project", "本次", "--query", phrase)["hits"])
         self.assertTrue(self.cli("resume", "--project", "另一件事", "--query", "稻田试验")["hits"])
+
+    def test_return_visit_rechecks_cited_and_matched_sources_but_not_the_whole_library(self):
+        import json
+        project = ("--project", "芦湾合唱团")
+        chosen = self.source / "通知.md"
+        chosen.write_text("芦湾合唱团在水边排练", encoding="utf-8")
+        related = self.source / "名单.txt"
+        related.write_text("芦湾合唱团约有十人", encoding="utf-8")
+        code = self.cli("auto-library")["confirm"]
+        self.cli("auto-library", "--confirm", code)
+        context = self.cli("resume", *project)
+        self.assertEqual(context["total_matches"], 2)
+        ref = next(hit["ref"] for hit in context["hits"] if Path(hit["source"]) == chosen)
+        (self.vault / "成果").mkdir(exist_ok=True)
+        (self.vault / "成果/邀请.md").write_text("请来水边排练", encoding="utf-8")
+        self.cli("save", *project, "--revision", context["revision"], "--artifact", "成果/邀请.md",
+                 "--result", "招募初稿", "--evidence", "排练通知", "--ref", ref, "--next", "确认集合地点")
+        stage = self.workspace / ".sources"
+        library = json.loads((stage / "library.json").read_text(encoding="utf-8"))
+        unrelated = library[str(self.desktop / "未授权.md")]
+        with self.forbid_opens(stage / unrelated["raw"]):
+            reply = self.cli("follow-up")
+            self.assertEqual(reply["mode"], "today")
+            self.assertEqual(reply["selected"]["next_action"], "确认集合地点")
+            page = self.cli("follow-up", *project, "--mode", "organize")["page"]
+            self.assertIn("通知.md", page)
+            self.assertIn("名单.txt", page)
+            self.assertNotIn("未授权", page)
+            chosen.write_text("已换场地，待确认", encoding="utf-8")
+            self.assertEqual(self.cli("follow-up", *project)["mode"], "review")
+
+    def test_citation_outside_name_search_needs_its_snapshot_on_return(self):
+        import json
+        code = self.cli("auto-library", "--source", self.desktop)["confirm"]
+        self.cli("auto-library", "--confirm", code)
+        project = ("--project", "自然观察")
+        detail = self.cli("resume", *project, "--query", "青苔")["hits"][0]
+        context = self.cli("resume", *project)
+        self.assertFalse(context["hits"])
+        (self.vault / "成果").mkdir(exist_ok=True)
+        (self.vault / "成果/观察.md").write_text("青苔观察", encoding="utf-8")
+        self.cli("save", *project, "--revision", context["revision"], "--artifact", "成果/观察.md",
+                 "--result", "观察记录", "--evidence", "青苔", "--ref", detail["ref"], "--next", "核对湿度")
+        self.assertEqual(self.cli("follow-up")["mode"], "today")
+        stage = self.workspace / ".sources"
+        library = json.loads((stage / "library.json").read_text(encoding="utf-8"))
+        (stage / library[detail["source"]]["raw"]).unlink()
+        self.assertEqual(self.cli("follow-up")["mode"], "review")
+        self.assertEqual(self.cli("resume", *project, "--compact")["state"], "review")

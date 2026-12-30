@@ -202,7 +202,7 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.12.0-rc11"
+    target = "0.12.0-rc12"
     if old in ("0.7.0", "0.7.1", "0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
@@ -254,13 +254,13 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "df4c9a5f7cf4ab400c450dd26098d4dd29c4fc30f62c80616b5c0a282fa5add2",
                 "VERSION": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
             })
-    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7", "0.12.0-rc8", "0.12.0-rc9", "0.12.0-rc10"):
+    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7", "0.12.0-rc8", "0.12.0-rc9", "0.12.0-rc10", "0.12.0-rc11"):
         # Three distinct embedded bundles shipped with the same VERSION.
         # Match the complete LF-normalized set, never a mix of individual builds.
         versions = {"0.12.0-rc1": RC1_FILES, "0.12.0-rc2": RC2_FILES, "0.12.0-rc3": RC2_FILES,
                     "0.12.0-rc4": RC4_FILES, "0.12.0-rc5": RC5_FILES, "0.12.0-rc6": RC6_FILES,
                     "0.12.0-rc7": RC6_FILES, "0.12.0-rc8": RC6_FILES, "0.12.0-rc9": RC6_FILES,
-                    "0.12.0-rc10": RC6_FILES}
+                    "0.12.0-rc10": RC6_FILES, "0.12.0-rc11": TOOL_FILES}
         expected = {name: loop.digest_bytes(local(tools, name).read_bytes().replace(b"\r\n", b"\n"))
                     for name in versions.get(old, OLD_TOOL_FILES)}
         known = {
@@ -292,10 +292,12 @@ def upgrade(args, base, vault, stage):
             known = {"e60f24f57f45b304fc1ad60fd170c6a3a3d74def75cfdf3ddbc147f9b83e182a"}
         elif old == "0.12.0-rc10":
             known = {"9feea882b6fe9d7ab8f0267ead8c4ba54f605d8c47a8f947815e3e2d99bf27e3"}
+        elif old == "0.12.0-rc11":
+            known = {"7c03f3758e160b207abc1241b8718337fdadbf4cdfc8626ef408f80447428b86"}
         if continuity.fingerprint(expected) not in known:
             raise ValueError(f"工具不是已核对的原版 {old}，已保留原件")
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6、0.12.0-rc7、0.12.0-rc8、0.12.0-rc9 或 0.12.0-rc10，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6、0.12.0-rc7、0.12.0-rc8、0.12.0-rc9、0.12.0-rc10 或 0.12.0-rc11，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
@@ -970,7 +972,7 @@ def resume(args, vault, stage, *, library=None):
     standard = note(vault, "工作标准", kind) if kind else None
     about, about_warning = confirmed_context(vault)
     handoff = latest(card)
-    evidence, observed = check_evidence(handoff, vault, library, card)
+    evidence, observed = check_evidence(handoff, vault, stage, library, card)
     if choices:
         evidence.append(message)
     if cfg.get("profile") and not external["profile"]:
@@ -1301,7 +1303,7 @@ def other_owner(vault, card, artifact):
     return False
 
 
-def check_evidence(handoff, vault, library, card):
+def check_evidence(handoff, vault, stage, library, card):
     """Never silently treat an old receipt as evidence for a newer document."""
     if not handoff:
         return [], None
@@ -1326,6 +1328,8 @@ def check_evidence(handoff, vault, library, card):
     for sid, version in re.findall(r"^- ([0-9a-f]{12}) · ([0-9a-f]{10}) · ", handoff, re.M):
         record = refs.get(sid)
         state = status(record) if record and record["sha"][:10] == version else None
+        if state == "可回查" and not local(stage, record["raw"]).is_file():
+            state = "快照缺失"
         if state != "可回查":
             warnings.append(sid + " · " + (DEVICE_CHANGED if state == DEVICE_CHANGED
                                              else "上次依据不可用或已改版，请重新核对"))

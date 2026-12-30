@@ -48,7 +48,13 @@ def read_row(app, project, kind, vault, stage, library, now):
     link = app.links(stage).get(project, {})
     if any(link.get(k) for k in ("card", "legacy", "profile")) or wechat_exports.bindings(stage, project, app.local)[1]:
         raise ValueError("需单独核对关联资料")
-    scoped = {k: v for k, v in library.items() if v.get("project") == project}
+    # The handoff may also rely on library-wide documents. Recheck only the
+    # versions already matched or explicitly cited, never unrelated snapshots.
+    previous = continuity.previous(prior, stage, app.local) or {}
+    reviewed = set(previous.get("refs", {}).items())
+    reviewed.update(re.findall(r"^- ([0-9a-f]{12}) · ([0-9a-f]{10}) · ", prior, re.M))
+    scoped = {k: v for k, v in library.items() if v.get("project") == project
+              or (v.get("project") is None and (v["id"], v["sha"][:10]) in reviewed)}
     kind = kind or app.field(prior, "工作类型")
     reader = argparse.Namespace(command="resume", project=project, kind=kind, limit=10)
     context = app.resume(reader, vault, stage, library=scoped)
