@@ -16,7 +16,7 @@ if sys.version_info < (3, 10):
 import assistant as app
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.12.0-rc5"
+VERSION = "0.12.0-rc6"
 
 
 def run(script, work, *arguments):
@@ -38,8 +38,7 @@ def run(script, work, *arguments):
 def source_files():
     files = {}
     for name in app.TOOL_FILES:
-        parent = ROOT if name in app.ROOT_FILES else ROOT / "scripts"
-        path = app.local(parent, name)
+        path = app.tool_source(name)
         if not path.is_file() or not path.stat().st_size:
             raise ValueError("源码不全，请重新获取同一提交的完整目录。")
         files[name] = path.read_bytes().replace(b"\r\n", b"\n")
@@ -90,8 +89,13 @@ def existing(work, files):
     version = app.local(tools, "VERSION")
     if not version.is_file() or version.read_text(encoding="utf-8").strip() != VERSION:
         raise ValueError("旧工作区版本不同或缺少版本信息，未改动。先备份，在副本预览升级。")
-    if any(p.name not in files and p.name != "__pycache__" for p in tools.iterdir()):
-        raise ValueError("工具目录有额外文件。请先核对来源，未更改或执行旧工具。")
+    allowed = {Path(n) for n in files}
+    folders = {parent for name in files for parent in Path(name).parents}
+    allowed.update(folders)
+    for folder in folders:
+        for entry in app.local(tools, folder).iterdir():
+            if entry.relative_to(tools) not in allowed and entry.name != "__pycache__":
+                raise ValueError("工具目录有额外文件。请先核对来源，未更改或执行旧工具。")
     for name, data in files.items():
         path = app.local(tools, name)
         if not path.is_file() or path.read_bytes().replace(b"\r\n", b"\n") != data:
@@ -99,9 +103,7 @@ def existing(work, files):
     for directory in (".sources", app.VAULT, *(app.VAULT + "/" + d for d in ("事项", "成果", "工作标准", "框架", "主题"))):
         if not app.local(work, directory).is_dir():
             raise ValueError("已有工作区缺少目录，未改动。请核对备份。")
-    required = [app.HOME, app.INDEX, "关于我.md", "继续工作.md", "电脑清单.md"]
-    required += [f"框架/{name}.md" for name in app.FRAMEWORKS]
-    for name in ["AGENTS.md"] + [app.VAULT + "/" + name for name in required]:
+    for name in app.PAGES:
         path = app.local(work, name)
         if not path.is_file() or not path.stat().st_size:
             raise ValueError("已有工作区入口缺失或为空，未改动。请先核对备份。")

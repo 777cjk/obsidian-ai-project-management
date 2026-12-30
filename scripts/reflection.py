@@ -127,7 +127,7 @@ def week(rows, vault, *, local, days=7, now=None):
             latest[row["project"]] = row
 
     counts = dict(written=0, used=0, unused=0, unknown=0, review=0)
-    items = []
+    items, progress = [], []
     for project, row in latest.items():
         artifact = row.get("current_artifact")
         saved = _time(row.get("saved_at"))
@@ -142,6 +142,10 @@ def week(rows, vault, *, local, days=7, now=None):
             ready = False
         recorded = _time(feedback["recorded_at"]) if feedback else None
         recent = [t for t in (saved, recorded) if t and t <= now and first <= t.astimezone(now.tzinfo).date()]
+        changed = _time(row.get("progress_at"))
+        if changed and ready and changed <= now and first <= changed.astimezone(now.tzinfo).date():
+            progress.append((changed, dict(project=project, recorded_at=row["progress_at"],
+                             result=(row.get("result") or "")[:160], status=row.get("status"))))
         if not recent:
             continue
         if not ready or (recorded and recorded > now):
@@ -161,6 +165,8 @@ def week(rows, vault, *, local, days=7, now=None):
                 item.update(feedback)
         items.append((max(recent), item))
     items.sort(key=lambda x: x[0], reverse=True)
-    return {"days": days, "from": first.isoformat(), "through": now.date().isoformat(),
+    progress.sort(key=lambda x: x[0], reverse=True)
+    return {"progress": [item for _, item in progress[:LIMIT]], "progress_total": len(progress),
+            "days": days, "from": first.isoformat(), "through": now.date().isoformat(),
             "counts": counts, "total": len(items), "truncated": len(items) > LIMIT,
             "items": [item for _, item in items[:LIMIT]]}

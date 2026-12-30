@@ -65,6 +65,7 @@ jobs:
           python -m unittest discover -s tests -p test_first_week.py -v
           python -m unittest discover -s tests -p test_first_task.py -v
           python -m unittest discover -s tests -p test_follow_up.py -v
+          python -m unittest discover -s tests -p test_progress.py -v
           python -m unittest discover -s tests -p test_daily_choice.py -v
           python -m unittest discover -s tests -p test_reflection.py -v
       - name: Check PowerShell, cmd setup, host installation and resume

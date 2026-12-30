@@ -109,6 +109,25 @@ class StartTests(unittest.TestCase):
         day = self.cli(self.custom / ".tools/assistant.py", "--workspace", self.custom, "day")
         self.assertEqual(day["registered"], 0)
 
+    def test_plain_templates_match_installed_pages_and_init_only_restores_missing(self):
+        self.start("created")
+        source = START.parents[1] / "assets/workspace"
+        pages = [p.relative_to(source) for p in source.rglob("*.md")]
+        self.assertIn(Path("AGENTS.md"), pages)
+        for name in pages:
+            self.assertEqual((source / name).read_text(encoding="utf-8"),
+                             (self.default / name).read_text(encoding="utf-8"))
+        custom = self.default / "我的知识库/框架/推进一个项目.md"
+        custom.write_text("我的手写清单", encoding="utf-8")
+        missing = "我的知识库/框架/收工复盘.md"
+        (self.default / missing).unlink()
+        receipt = self.cli(self.default / ".tools/assistant.py", "--workspace", self.default, "init")
+        self.assertEqual(receipt["created_pages"], [missing])
+        self.assertEqual(custom.read_text(encoding="utf-8"), "我的手写清单")
+        self.assertEqual((self.default / missing).read_text(encoding="utf-8"),
+                         (source / missing).read_text(encoding="utf-8"))
+        self.start("reused")
+
     def test_reuse_preserves_edits_and_does_not_print_them(self):
         self.start("created", self.custom)
         vault = self.custom / "我的知识库"
