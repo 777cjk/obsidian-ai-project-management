@@ -53,7 +53,8 @@ def read_row(app, project, kind, vault, stage, library, now):
     reader = argparse.Namespace(command="resume", project=project, kind=kind, limit=10)
     context = app.resume(reader, vault, stage, library=scoped)
     row = app.compact(context)
-    if app.read_note(card) != raw or row["state"] != "ready" or (row.get("usage") or {}).get("state") == "review":
+    if (app.read_note(card) != raw or (row["state"] != "ready" and row.get("review_type") != "source_identity")
+            or (row.get("usage") or {}).get("state") == "review"):
         raise ValueError("事项、成果或反馈需核对")
     return row, start, context
 
@@ -121,6 +122,11 @@ def choose(args, app, vault, stage, now):
     for name in names:
         try:
             row, start, ctx = read_row(app, name, args.kind, vault, stage, library, now)
+            if row.get("review_type") == "source_identity":
+                if len(names) == 1 and args.mode != "week":
+                    return dict(mode="review", review_type="source_identity", selected=None, project=name,
+                                current_artifact=row["current_artifact"], instruction=app.DEVICE_GUIDE)
+                raise ValueError("来源需核对")
             starts[name], contexts[name] = start, ctx
         except (OSError, ValueError, TypeError, KeyError, OverflowError):
             row = dict(project=name, state="review", saved_at=app.saved_at(app.latest(app.note(vault, "事项", name))))

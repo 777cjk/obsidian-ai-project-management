@@ -69,6 +69,8 @@ class StartTests(unittest.TestCase):
                 self.assertIn(str(target), prompt)
             guide = reply["first_task"]
             self.assertEqual(guide["guide"], ".tools/FIRST_TASK.md")
+            self.assertIn("AGENTS.md", reply["next"])
+            self.assertIn("plan", guide["external_files"])
             self.assertTrue((target / guide["guide"]).is_file())
             self.assertEqual(guide["when_unspecified"]["mode"],
                              "role" if state == "created" else "return")

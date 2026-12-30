@@ -1,4 +1,5 @@
 """Progress-only saves through the installed assistant in fictional workspaces."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -68,6 +69,41 @@ class Progress(unittest.TestCase):
         self.assertIn("确认货梯尺寸", handoff)
         self.assertIn(ref.replace("@", " · "), handoff)
         self.assertIn(source.name, handoff)
+
+    def test_remounted_source_preserves_only_verified_local_pointer(self):
+        source = self.source / "进场说明.md"
+        source.write_text("布展的原始依据，未获重读许可", encoding="utf-8")
+        plan = self.cli("plan", "--project", self.name, "--source", source)
+        self.assertFalse(plan["source_content_read"])
+        self.assertNotIn("原始依据", str(plan))
+        self.assertFalse((self.workspace / ".sources/raw").exists())
+        self.cli("build", "--confirm", plan["confirm"])
+        ref = self.resume()["hits"][0]["ref"]
+        saved = self.draft(self.name, "现场清单", "清单内容", "去问老师", "--ref", ref)
+        ledger = self.workspace / ".sources/library.json"
+        initial = ledger.read_text(encoding="utf-8")
+        data = json.loads(initial)
+        # Simulate the same file under a new device number, without remounting a disk.
+        next(iter(data.values()))["stamp"][2] += 1
+        ledger.write_text(json.dumps(data), encoding="utf-8")
+        self.assertFalse(self.resume()["hits"])
+        for view in (self.cli("resume", "--project", self.name, "--compact"), self.cli("follow-up")):
+            self.assertEqual(view["review_type"], "source_identity")
+            self.assertEqual(view["current_artifact"]["path"], "成果/现场清单.md")
+            self.assertNotIn("原始依据", str(view))
+            self.assertNotIn("去问老师", str(view))
+            self.assertIsNone(view.get("selected"))
+        self.assertEqual(self.progress("改进度", fail=True)["code"], "review_required")
+        original = Path(saved["artifact"]).read_bytes()
+        Path(saved["artifact"]).write_text("未核对手改", encoding="utf-8")
+        self.assertNotIn("current_artifact", self.cli("follow-up"))
+        Path(saved["artifact"]).write_bytes(original)
+        refresh = self.cli("plan", "--project", self.name, "--source", source)
+        self.assertFalse(refresh["source_content_read"])
+        self.assertFalse(self.resume()["hits"])
+        self.cli("build", "--confirm", refresh["confirm"])
+        self.assertEqual(self.resume()["hits"][0]["ref"], ref)
+        self.assertEqual(self.cli("follow-up")["mode"], "today")
 
     def test_missing_conflicting_stale_and_changed_drafts_cannot_be_kept(self):
         self.progress("确认货梯尺寸", fail=True)

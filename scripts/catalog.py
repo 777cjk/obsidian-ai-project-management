@@ -224,4 +224,5 @@ def run(args, base, vault, stage, *, local, clean, put, publish_generated):
     index = publish_generated(base, INDEX, "\n".join(lines) + "\n")
     return dict(index=index, pages=pages, counts=dict(counts), files=files, size_bytes=total,
                 large_files=large, skipped=dict(skipped), complete=complete, truncated=False,
-                metadata_only=True)
+                metadata_only=True,
+                next="先请本人挑文件，说明只预览不打开。选好后用 plan 预览并停下，等下一次同意再 build。")

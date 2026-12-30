@@ -35,7 +35,7 @@ def cue(*, known=(), materials="unsure", stuck=False, returning=False):
                     "我先把最费时间的那一步做给你看，行吗？")
     if materials == "files":
         return step("select", "只选最相关的一份。提到材料不等于同意看文件名或正文。",
-                    "先用哪一份最有帮助？不方便给文件，直接说要点也行。")
+                    "想先选哪份？选好我先给你看范围，等你确认再打开。也可以只说要点。")
     if materials == "selected":
         return step("preview", "核实列文件信息的授权。只对本人选定的范围做 plan，展示范围后另获同意才 build。")
     if materials in ("oral", "private", "provided"):
@@ -48,5 +48,6 @@ def after_setup(reused):
     return {
         "guide": ".tools/" + GUIDE,
         "when_unspecified": cue(returning=reused),
+        "external_files": "列文件名后先说只预览不打开。本人选好后只做 plan，等下一次同意才读正文。",
         "if_task_given": "先用已有信息。能做就做，缺关键事实只问一个。不要让本人再选一遍。",
     }

@@ -172,7 +172,7 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.12.0-rc7"
+    target = "0.12.0-rc8"
     if old in ("0.7.0", "0.7.1", "0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
@@ -224,11 +224,12 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "df4c9a5f7cf4ab400c450dd26098d4dd29c4fc30f62c80616b5c0a282fa5add2",
                 "VERSION": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
             })
-    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6"):
+    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7"):
         # Three distinct embedded bundles shipped with the same VERSION.
         # Match the complete LF-normalized set, never a mix of individual builds.
         versions = {"0.12.0-rc1": RC1_FILES, "0.12.0-rc2": RC2_FILES, "0.12.0-rc3": RC2_FILES,
-                    "0.12.0-rc4": RC4_FILES, "0.12.0-rc5": RC5_FILES, "0.12.0-rc6": RC6_FILES}
+                    "0.12.0-rc4": RC4_FILES, "0.12.0-rc5": RC5_FILES, "0.12.0-rc6": RC6_FILES,
+                    "0.12.0-rc7": RC6_FILES}
         expected = {name: loop.digest_bytes(local(tools, name).read_bytes().replace(b"\r\n", b"\n"))
                     for name in versions.get(old, OLD_TOOL_FILES)}
         known = {
@@ -252,10 +253,12 @@ def upgrade(args, base, vault, stage):
             known = {"1cf7ffc186b33b25d371b33836a1e0fbf8027d6814c6dd27e1e544288c6da9d9"}
         elif old == "0.12.0-rc6":
             known = {"044ba80d674c45e615ffecae551c10b36b71f196c1fff5d01971ff2ce000c880"}
+        elif old == "0.12.0-rc7":
+            known = {"8f07a18af9c13d78d7a6358b1246aad8dd5e8b088cd2a6631796389fdf7bef08"}
         if continuity.fingerprint(expected) not in known:
             raise ValueError(f"工具不是已核对的原版 {old}，已保留原件")
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5 或 0.12.0-rc6，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6 或 0.12.0-rc7，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
@@ -540,8 +543,15 @@ def plan(args, base, vault, stage):
     loop.atomic_json(plan_path, data)
     preview.update(project=args.project, pdf=args.pdf, gaps=gaps[:20], scopes=len(selections),
                    from_manifest=len(data["ingest"]), confirm=loop.digest_bytes(plan_path.read_bytes())[:20],
-                   next="本人确认本次范围后才可 build。改选范围请重新 plan。")
+                   next="先停下。展示本次预览，等本人另行确认才可 build。先前选中文件不算确认。",
+                   source_content_read=False)
     return preview
+
+
+DEVICE_CHANGED = "存储设备编号不同，尚未核对正文"
+DEVICE_GUIDE = ("工作区内的稿件与记录相符。部分来源的存储设备编号不同，"
+                "无法据此判断正文是否修改。先给出本地稿件，暂停旧安排。"
+                "需要核对来源时先征求许可、预览范围，再单独确认才可读取正文。")
 
 
 def status(item):
@@ -552,7 +562,11 @@ def status(item):
         meta = src.stat()
     except OSError:
         return "暂时不可达"
-    if [meta.st_mtime_ns, meta.st_size, meta.st_dev, meta.st_ino] != item["stamp"]:
+    stamp = [meta.st_mtime_ns, meta.st_size, meta.st_dev, meta.st_ino]
+    if stamp != item["stamp"]:
+        # A remount can change the device number. Keep the source blocked until reapproved.
+        if stamp[:2] == item["stamp"][:2] and stamp[3:] == item["stamp"][3:]:
+            return DEVICE_CHANGED
         return "原件有变化"
     return "可回查"
 
@@ -929,7 +943,8 @@ def resume(args, vault, stage, *, library=None):
     if external.get("legacy_truncated"):
         evidence.append("旧知识查询未覆盖全部资料，请核对原库。")
     if stale:
-        evidence.append("相关原件或快照有变动，请重新预览并核对。")
+        evidence.append(DEVICE_CHANGED if all(reason == DEVICE_CHANGED for _, reason in stale)
+                        else "部分来源或快照无法核实，请重新预览并核对。")
     scopes = coverage_log(stage).values()
     matches = {h["source"] for h in hits}
     coverage = list(dict.fromkeys(
@@ -1007,7 +1022,8 @@ def resume(args, vault, stage, *, library=None):
             draft = None
     # Raw manual edits remain visible to the human reviewer, never to the scheduler.
     visible = continuity.current_text(handoff) if not warnings else ""
-    if handoff and not continuity.valid_entry(handoff, clean(project)):
+    valid_handoff = continuity.valid_entry(handoff, clean(project))
+    if handoff and not valid_handoff:
         warnings.append("事项标题或当前记录有手改。先核对手写内容及原件，不安排旧动作。")
         draft = None
     rules = []
@@ -1053,6 +1069,7 @@ def resume(args, vault, stage, *, library=None):
     documents_truncated = page > 1 or next_page is not None
     return {
         "project": project, "handoff": visible,
+        "source_identity_pending": valid_handoff and DEVICE_CHANGED in evidence,
         "requires_review": warnings, "task_conflicts": conflicts, "coverage": coverage[:20],
         "revision": None if choices else stamp, "project_candidates": choices,
         "external": external, "draft": draft, "wechat": chats,
@@ -1210,6 +1227,10 @@ def compact(context):
         "standard_kind": context["standard_kind"], "standards": context["standards"],
         "personal_warning": context["personal_warning"],
     }
+    if (state == "review" and artifact and artifact["matches_record"]
+            and context.get("source_identity_pending") and not conflicts):
+        # Expose only the verified local pointer. No source excerpts or old actions.
+        result.update(review_type="source_identity", instruction=DEVICE_GUIDE, current_artifact=artifact)
     if state == "ready":
         result.update(**context["plan_fields"], usage=context["usage"])
         result.update(goal=field(text, "目标"), done_when=field(text, "验收"),
@@ -1263,8 +1284,10 @@ def check_evidence(handoff, vault, library, card):
     refs = {item["id"]: item for item in library.values()}
     for sid, version in re.findall(r"^- ([0-9a-f]{12}) · ([0-9a-f]{10}) · ", handoff, re.M):
         record = refs.get(sid)
-        if not record or record["sha"][:10] != version or status(record) != "可回查":
-            warnings.append(sid + " · 上次依据不可用或已改版，请重新核对")
+        state = status(record) if record and record["sha"][:10] == version else None
+        if state != "可回查":
+            warnings.append(sid + " · " + (DEVICE_CHANGED if state == DEVICE_CHANGED
+                                             else "上次依据不可用或已改版，请重新核对"))
     return warnings, observed
 
 
