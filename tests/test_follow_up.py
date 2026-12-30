@@ -47,6 +47,46 @@ class FollowUp(unittest.TestCase):
         for detail in ("花园", "山茶新芽", "测量枝长"):
             self.assertNotIn(detail, str(named))
 
+    def test_middle_of_title_offers_only_matching_names_before_selection(self):
+        name = "周六旧书交换通知"
+        first = self.draft(name, "短版", "活动在一楼", "联系物业")
+        self.assertIn(str(self.workspace), first["return_prompt"])
+        self.assertIn(name, first["return_prompt"])
+        self.draft("招聘", "岗位", "不相关的内容", "确定人数")
+        short = ("--project", "旧书交换")
+        preview = self.cli("follow-up", *short)
+        self.assertEqual(preview["project_candidates"], [name])
+        self.assertEqual(preview["mode"], "choose")
+        self.assertIsNone(self.cli("resume", *short)["revision"])
+        self.assertEqual(self.draft("旧书交换", "误建", "不要串场", "去现场", fail=True)["code"],
+                         "project_ambiguous")
+        self.draft("周日旧书交换", "群公告", "活动在二楼", "核对另一场")
+        for cmd in ("resume", "follow-up"):
+            result = self.cli(cmd, *short)
+            self.assertEqual(set(result["project_candidates"]), {name, "周日旧书交换"})
+            for detail in ("招聘", "一楼", "二楼", "联系物业", "核对另一场"):
+                self.assertNotIn(detail, str(result))
+        exact = self.cli("follow-up", "--project", name)
+        self.assertEqual(exact["selected"]["current_artifact"]["path"], "成果/短版.md")
+        self.assertEqual(self.cli("follow-up", "--project", "书")["candidate_count"], 0)
+        self.assertEqual(len(list((self.vault / "事项").glob("*.md"))), 3)
+
+    def test_event_time_can_recover_draft_but_cannot_schedule_unverified_action(self):
+        saved = self.draft("周六活动", "通知", "下午开场", "问能否 13:30 提前进场")
+        self.visit_on(saved, 2)
+        check = self.cli("follow-up")
+        self.assertEqual((check["mode"], check["review_type"]), ("review", "time"))
+        self.assertEqual(check["current_artifact"]["path"], "成果/通知.md")
+        self.assertIsNone(check["selected"])
+        self.assertNotIn("13:30", str(check))
+        self.draft("家务", "清单", "个人安排", "明天联系")
+        self.assertNotIn("current_artifact", self.cli("follow-up", "--all"))
+        Path(saved["artifact"]).write_text("手改待确认", encoding="utf-8")
+        changed = self.cli("follow-up", "--project", "周六活动")
+        self.assertEqual(changed["mode"], "review")
+        self.assertNotIn("current_artifact", changed)
+        self.assertNotIn("review_type", changed)
+
     def test_day_three_revision_keeps_first_date_and_page_preserves_current_draft(self):
         first = self.draft("观鸟会", "通知甲", "地点待定", "核对公园入口")
         self.visit_on(first, 3)

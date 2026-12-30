@@ -42,6 +42,10 @@ def deadline(value):
     return stamp
 
 
+def needs_time_check(row):
+    return not row.get("due") and bool(_TIME_HINT.search(row.get("next_action") or ""))
+
+
 def _classify(row, now, budget):
     state = row.get("state")
     if state != "ready":
@@ -60,7 +64,7 @@ def _classify(row, now, budget):
         due = deadline(row.get("due"))
     except ValueError:
         return "review", None
-    if due is None and _TIME_HINT.search(action):
+    if needs_time_check(row):
         return "review", None
     if due is not None and due <= now:
         return "overdue", None

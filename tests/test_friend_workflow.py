@@ -433,7 +433,11 @@ class HandoffTests(unittest.TestCase):
         self.assertIsNone(result["revision"])
         scoped = self.home / "另有独立约定.txt"
         scoped.write_bytes("湖畔独立项目，周二集合".encode())
-        plan = self.cli("plan", "--project", prefix, "--source", scoped)
+        refused = self.cli("plan", "--project", prefix, "--source", scoped, fail=True)
+        self.assertIn("简称", refused["error"])
+        self.assertNotIn("周二", str(refused))
+        self.assertFalse((self.workspace / ".sources/scan-plan.json").exists())
+        plan = self.cli("plan", "--project", prefix, "--source", scoped, "--new-project")
         self.cli("build", "--confirm", plan["confirm"])
         exact = self.read(prefix)
         self.assertTrue(exact["revision"])

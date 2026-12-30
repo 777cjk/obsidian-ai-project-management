@@ -57,7 +57,16 @@ class StartTests(unittest.TestCase):
         self.assertEqual(Path(reply["start"]), target / "我的知识库/从这里开始.md")
         if check:
             self.assertIsNone(reply["first_task"])
+            self.assertIsNone(reply["return_prompt"])
         else:
+            prompt = reply["return_prompt"]
+            self.assertIn("AGENTS.md", prompt)
+            self.assertIn("不要新建", prompt)
+            if target == self.default:
+                self.assertIn("个人主目录", prompt)
+                self.assertNotIn(str(self.home), prompt)
+            else:
+                self.assertIn(str(target), prompt)
             guide = reply["first_task"]
             self.assertEqual(guide["guide"], ".tools/FIRST_TASK.md")
             self.assertTrue((target / guide["guide"]).is_file())

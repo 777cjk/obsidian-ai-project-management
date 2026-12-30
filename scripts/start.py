@@ -16,7 +16,7 @@ if sys.version_info < (3, 10):
 import assistant as app
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.12.0-rc6"
+VERSION = "0.12.0-rc7"
 
 
 def run(script, work, *arguments):
@@ -170,9 +170,10 @@ def prepare(args):
                 homepage=str(homepage), assistant=str(work / ".tools/assistant.py"),
                 frameworks=list(app.FRAMEWORKS), check_only=args.check,
                 sample_check="not_run" if args.check else "passed",
+                return_prompt=None if args.check else app.return_prompt(work),
                 first_task=None if args.check else app.first_task.after_setup(known),
                 next="仅检查，未写入。" if args.check else
-                     "用当前对话接着做，入口为知识库首页。首次读 .tools/FIRST_TASK.md，回来接续读 .tools/FOLLOW_UP.md。")
+                     "在外层 workspace 接着做，给本人 return_prompt。首次读 .tools/FIRST_TASK.md，回来接续读 .tools/FOLLOW_UP.md。")
 
 
 if __name__ == "__main__":

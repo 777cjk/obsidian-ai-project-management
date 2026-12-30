@@ -50,7 +50,8 @@ PAGES = ("AGENTS.md", *(f"{VAULT}/{name}" for name in (
     HOME, "关于我.md", INDEX, "电脑清单.md", "继续工作.md",
     *(f"框架/{name}.md" for name in FRAMEWORKS),
 )))
-TOOL_FILES = (*RC5_FILES, *("workspace/" + page for page in PAGES))
+RC6_FILES = (*RC5_FILES, *("workspace/" + page for page in PAGES))
+TOOL_FILES = RC6_FILES
 ROOT_FILES = ("FIRST_RUN.md", "VERSION", first_task.GUIDE, follow_up.GUIDE)
 ARTIFACT_LINK = re.compile(r"^\[打开这版成果\]\(\.\./([^)]+)\)(?: · ([0-9a-f]{12})\b)?", re.M)
 
@@ -128,6 +129,14 @@ def workspace(args):
     return base, vault, stage
 
 
+def return_prompt(base, project=None):
+    """A local handoff for a fresh chat that opens outside this workspace."""
+    where = ("我个人主目录里的「我的助理」" if base == Path.home().resolve() / "我的助理"
+             else f"这个文件夹「{base}」")
+    task = f"继续「{project}」" if project else "接着上次的事做"
+    return f"请打开{where}，先读里面的 AGENTS.md，{task}。找不到就先问我，不要新建。"
+
+
 def tool_source(name):
     src = Path(__file__).resolve().parent
     if src.name == ".tools":
@@ -163,7 +172,7 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.12.0-rc6"
+    target = "0.12.0-rc7"
     if old in ("0.7.0", "0.7.1", "0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
@@ -215,11 +224,11 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "df4c9a5f7cf4ab400c450dd26098d4dd29c4fc30f62c80616b5c0a282fa5add2",
                 "VERSION": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
             })
-    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5"):
+    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6"):
         # Three distinct embedded bundles shipped with the same VERSION.
         # Match the complete LF-normalized set, never a mix of individual builds.
         versions = {"0.12.0-rc1": RC1_FILES, "0.12.0-rc2": RC2_FILES, "0.12.0-rc3": RC2_FILES,
-                    "0.12.0-rc4": RC4_FILES, "0.12.0-rc5": RC5_FILES}
+                    "0.12.0-rc4": RC4_FILES, "0.12.0-rc5": RC5_FILES, "0.12.0-rc6": RC6_FILES}
         expected = {name: loop.digest_bytes(local(tools, name).read_bytes().replace(b"\r\n", b"\n"))
                     for name in versions.get(old, OLD_TOOL_FILES)}
         known = {
@@ -241,14 +250,21 @@ def upgrade(args, base, vault, stage):
             known = {"97d386f99ca0bf3de91e46f1b23cad3f4c49f67a71df8064b19bf906350b51a1"}
         elif old == "0.12.0-rc5":
             known = {"1cf7ffc186b33b25d371b33836a1e0fbf8027d6814c6dd27e1e544288c6da9d9"}
+        elif old == "0.12.0-rc6":
+            known = {"044ba80d674c45e615ffecae551c10b36b71f196c1fff5d01971ff2ce000c880"}
         if continuity.fingerprint(expected) not in known:
             raise ValueError(f"工具不是已核对的原版 {old}，已保留原件")
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4 或 0.12.0-rc5，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5 或 0.12.0-rc6，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
-    if any(p.name not in expected and p.name != "__pycache__" for p in tools.iterdir()):
+    # rc6 introduced nested Markdown sources. Only accept the known tree.
+    allowed = {Path(name) for name in expected}
+    folders = {folder for path in allowed for folder in path.parents}
+    if any(entry.relative_to(tools) not in allowed and entry.relative_to(tools) not in folders
+           and entry.name != "__pycache__"
+           for folder in folders for entry in local(tools, folder).iterdir()):
         raise ValueError("旧工具目录包含额外文件，请单独核对，不覆盖")
     for name, digest in expected.items():
         data = local(tools, name).read_bytes()
@@ -459,6 +475,13 @@ def select_manifests(selections, base):
 def plan(args, base, vault, stage):
     plan_path = local(stage, "scan-plan.json")
     plan_path.unlink(missing_ok=True)
+    library = current(stage)
+    matches = project_choices(args.project, vault, stage, library) if args.project else []
+    if matches and not args.new_project:
+        raise ValueError("事项名可能是简称。先用 follow-up --project 核对名称，确认全名后再预览。"
+                         "仅在本人明确另建独立事项时加 --new-project。")
+    if args.new_project and not matches:
+        raise ValueError("没有需要区分的名称，请核对事项名，去掉 --new-project 再预览。")
     if args.refresh:
         if not args.project or args.source or args.common or args.manifest or args.root:
             raise ValueError("--refresh 需要事项名且不能混入新范围")
@@ -492,7 +515,6 @@ def plan(args, base, vault, stage):
             raise ValueError("请指定真实资料目录或文件，不选择链接、主目录或整个磁盘")
         loop.reject_source_workspace_overlap(selected, base)
     args.only_sources = not args.common
-    library = current(stage)
     args.known = {} if args.full else {
         p: tuple(item["stamp"]) for p, item in library.items()
         if p not in records and item.get("project") == args.project
@@ -510,6 +532,8 @@ def plan(args, base, vault, stage):
         if config["manifest"]:
             stat = Path(config["manifest"]).stat()
             data["directory_stamps"][config["manifest"]] = [stat.st_mtime_ns, stat.st_dev, stat.st_ino]
+    if matches:
+        data["separate_project"] = continuity.fingerprint(matches)
     data.update(project=args.project, selections=selections,
                 ingest={k: v for k, v in records.items() if k in files},
                 gaps=gaps, manifest_paths=list(records))
@@ -631,6 +655,10 @@ def build(args, base, vault, stage):
     if args.confirm != loop.digest_bytes(raw)[:20]:
         raise ValueError("确认编号过期或范围变动，请重新预览")
     data = scan.load_plan(stage)
+    if data.get("project"):
+        matches = project_choices(data["project"], vault, stage, current(stage))
+        if data.get("separate_project") != (continuity.fingerprint(matches) if matches else None):
+            raise ValueError("匹配的事项名称有变化，请核对全名后重新预览。")
     scan.validate_plan_selection(data)
     for root in data["roots"]:
         loop.reject_source_workspace_overlap(Path(root["path"]), base)
@@ -824,13 +852,15 @@ def search(library, stage, project, terms, match_page=None, *, keyword=False, ta
 
 
 def project_choices(project, vault, stage, library):
-    """Unregistered common prefix of saved matters. Never infer the chosen one."""
+    """Offer matching titles, never choose a matter or load its contents."""
     if note(vault, "事项", project).exists() or project in links(stage):
         return []
     names = set()
     for path in matter_cards(vault):
         name, _, suffix = path.stem.rpartition("-")
-        if not name.startswith(project) or len(suffix) != 8:
+        # Retain prefix matches. An internal fragment needs at least two letters.
+        if len(suffix) != 8 or not (name.startswith(project) or
+                                   (project in name and sum(c.isalnum() for c in project) >= 2)):
             continue
         try:
             if path.name == key(name) + ".md":
@@ -872,8 +902,8 @@ def resume(args, vault, stage, *, library=None):
         raise ValueError("命中页码从 1 开始")
     choices = project_choices(project, vault, stage, library)
     if choices:
-        message = ("只找到一个以此开头的事项，请确认是否继续它。"
-                   if len(choices) == 1 else "有多个场次以这个名字开头。请先确认场次，再用完整事项名接续。")
+        message = ("有一个名称匹配，给本人看全名，确认后再继续。"
+                   if len(choices) == 1 else "有多个名称匹配，只列匹配的事项名供本人选，再用全名接续。")
         if getattr(args, "command", None) == "save":
             raise SaveRejected("project_ambiguous", message)
         library = {}  # Do not mix in unscoped search results before selection.
@@ -1161,7 +1191,7 @@ def compact(context):
     text = context["handoff"]
     step = field(text, "下一步")
     if choices:
-        state, action = "choose", "先请本人选出完整事项名。"
+        state, action = "choose", "只给本人看匹配的名称。确认后用全名重新接续。"
     elif (warnings or conflicts or (master and master.get("next_action") != step)
           or (context["history"] and not (artifact and artifact["matches_record"] and step))):
         state, action = "review", "先完整读取 resume 和变化的依据，暂停旧安排。"
@@ -1501,6 +1531,7 @@ def save(args, base, vault, stage):
         "standard_state": "not_requested",
         "artifact": str(artifact),
         "artifact_sha256": artifact_hash, "kept_current": keep,
+        "return_prompt": return_prompt(base, args.project),
         "readback": True,
         "external_result": "未自动判定",
     }
@@ -1557,6 +1588,7 @@ def main():
     p.add_argument("--root", help="独立授权的原件或暂存目录")
     p.add_argument("--pdf", action="store_true", help="用可选 pypdf 提取文字型 PDF")
     p.add_argument("--project", help="限定这批文件所属的事项")
+    p.add_argument("--new-project", action="store_true", help="本人确认简称是另一个独立事项")
     p.add_argument("--refresh", action="store_true", help="重新预览此事项上次指定的来源")
     link = cmds.add_parser("bind", help="关联指定项目卡或旧库，保留原件")
     link.add_argument("--project", required=True)

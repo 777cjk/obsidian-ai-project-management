@@ -110,7 +110,10 @@ def choose(args, app, vault, stage, now):
     if len(names) > 1 and (not args.all or args.mode == "organize" or args.kind):
         return dict(mode="choose", instruction="只问想接哪件事，不展示其它项目。本人要求一起安排时可用 --all。")
     if args.project and not app.note(vault, "事项", args.project).is_file():
-        return dict(mode="choose", instruction="没有同名记录。请本人确认完整名称，不猜场次。")
+        choices = app.project_choices(args.project, vault, stage, app.current(stage))
+        return dict(mode="choose", project_candidates=choices[:8], candidate_count=len(choices),
+                    instruction="只列匹配的名称。即使只有一件也先确认，再用全名继续。" if choices else
+                                "没有同名记录。请本人再说一两个记得的关键词，不猜场次。")
     about, warning = app.confirmed_context(vault)
     budget = personal.minutes(args.minutes) if args.minutes is not None else about.get("minutes")
     rows, starts, contexts = [], {}, {}
@@ -164,6 +167,15 @@ def choose(args, app, vault, stage, now):
             counts = plan["counts"]
             if counts["unknown_minutes"] or counts["over_budget"]:
                 return dict(reply, mode="fit", instruction=plan["reason"])
+            if (len(rows) == 1 and counts["review"] and rows[0].get("state") == "ready"
+                    and daily_choice.needs_time_check(rows[0])):
+                # A verified draft is still usable. A past or relative time is not a deadline.
+                row = rows[0]
+                return dict(reply, mode="review", project=row["project"], reason="下一步里有时间，尚未确认含义。",
+                            current_artifact=row["current_artifact"], review_type="time",
+                            instruction="只核对现用稿和该事项的最新记录。区分活动时间和行动截止。"
+                                        "能确认只是活动信息时可先备好询问稿，不自行排期。"
+                                        "日期不清只问这一点，不照搬旧提醒。")
             if any(counts[k] for k in ("review", "overdue", "unavailable", "no_action")):
                 return dict(reply, mode="review", instruction="先核对日期、状态或缺失依据，不催旧待办。")
             return dict(reply, mode="quiet", instruction="只在本人提出变化时继续，不催办。")

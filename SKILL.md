@@ -17,7 +17,7 @@ After successful setup, follow [FIRST_TASK.md](FIRST_TASK.md) in the same reply.
 
 For progress without edits, keep the verified draft with `save --keep-current`. Respect holds until the user resumes. Use the [same Markdown templates](assets/workspace/AGENTS.md) for file-only workspaces.
 
-For version 0.12.0-rc6, run `resume` before every `save`, including creation. Use the same project and kind. Read the current artifact and reconcile changes before using the reviewed revision. If the record was committed and only the navigation page failed, resolve the conflict and use `reindex` alone. Check the [receipt fields](FIRST_RUN.md#保存后如何判断结果) and reopen the actual file before reporting success.
+For version 0.12.0-rc7, run `resume` before every `save`, including creation. Use the same project and kind. Read the current artifact and reconcile changes before using the reviewed revision. If the record was committed and only the navigation page failed, resolve the conflict and use `reindex` alone. Check the [receipt fields](FIRST_RUN.md#保存后如何判断结果) and reopen the actual file before reporting success.
 
 For personal deployment or “帮我整理电脑资料、建立个人助理”, follow [FIRST_RUN.md](FIRST_RUN.md). Use scripts/assistant.py as the guided entry, which wraps the existing scanner and knowledge loop. For existing managed vaults use bind with an explicitly selected card, legacy reviewed workspace or approved profile after consent. Keep the original host responsible for canonical writes. Use only confirmed sources and preserve user edits.
 
