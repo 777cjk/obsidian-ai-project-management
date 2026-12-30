@@ -9,7 +9,9 @@ Use this skill when a user wants an AI assistant to manage, continue, review, or
 
 ## New private workspace
 
-For version 0.11.0, run `resume` before every `save`, including creation. Use the same project and kind. Read the current artifact and reconcile changes before using the reviewed revision. If the record was committed and only the navigation page failed, resolve the conflict and use `reindex` alone. Check the [receipt fields](FIRST_RUN.md#保存后如何判断结果) and reopen the actual file before reporting success.
+Use the existing assistant workspace or initialize it once outside the source folder. For an approved personal inventory, use `folders`, confirm the exact list, then `catalog --personal CODE`. For a subset use only the explicit `catalog --source` paths. File names and topics are hints. This inventory never grants permission for content ingestion. Preview selected documents with `plan`, wait for separate consent, then `build`. For cross-chat orientation use `resume --compact`, honor choose/review, and call full `resume` for evidence or before saving. For additional documents, pass `--doc-page` with the first result's `--snapshot`.
+
+For version 0.12.0-rc1, run `resume` before every `save`, including creation. Use the same project and kind. Read the current artifact and reconcile changes before using the reviewed revision. If the record was committed and only the navigation page failed, resolve the conflict and use `reindex` alone. Check the [receipt fields](FIRST_RUN.md#保存后如何判断结果) and reopen the actual file before reporting success.
 
 For personal deployment or “帮我整理电脑资料、建立个人助理”, follow [FIRST_RUN.md](FIRST_RUN.md). Use scripts/assistant.py as the guided entry, which wraps the existing scanner and knowledge loop. For existing managed vaults use bind with an explicitly selected card, legacy reviewed workspace or approved profile after consent. Keep the original host responsible for canonical writes. Use only confirmed sources and preserve user edits.
 
@@ -164,11 +166,10 @@ This is the first real functional slice. Semantic search, reranking, graph
 expansion, richer parsers, and platform connectors remain optional layers
 behind the same receipt contract.
 
-## First-run Profile Scan
+## Optional legacy profile in separate staging
 
-When the goal is to understand a person's useful documents, background, work,
-and active projects, use `scripts/profile_scan.py` as the single bounded entry
-point. It does not ask a zero-based user to enumerate every path:
+Only for an explicitly requested, separate profile in a different staging
+folder, use `scripts/profile_scan.py`. Do not run it inside the assistant workspace.
 
 ```text
 plan -> inspect private scope preview -> collect --confirm-scope

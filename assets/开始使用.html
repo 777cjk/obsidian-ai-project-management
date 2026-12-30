@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>开始使用 · 我的助理</title>
+<style>
+:root{--paper:#f8f6ef;--ink:#222f29;--pine:#205641;--muted:#59635a;--line:#d9dcd1;--rust:#994b2a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+main{width:min(850px,90%);margin:0 auto;padding:clamp(18px,4vh,44px) 0 32px}
+header,.brand,.actions,nav{display:flex;align-items:center}
+header{justify-content:space-between;padding-bottom:15px;border-bottom:1px solid var(--line)}
+.brand{gap:11px;color:var(--pine);font-weight:700;font-size:18px;letter-spacing:.07em}
+small{font-size:13px;color:var(--muted)}
+h1,h2,p{margin:0}
+h1{margin:clamp(24px,4vh,46px) 0 23px;font:600 clamp(28px,4vw,40px)/1.35 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:.02em}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-bottom:25px}
+h2{display:flex;align-items:center;gap:12px;font-size:18px;line-height:1.5}
+h2 span{font:italic 21px/1.2 Georgia,serif;color:var(--rust)}
+.steps p{margin:6px 0 0 35px;color:var(--muted);font-size:15px}
+b{font-weight:600;color:var(--ink)}
+.sheet{background:#fffefa;border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 14px #2e3f2905;padding:23px 29px 22px}
+nav{gap:30px;border-bottom:1px solid var(--line);margin:8px 0 16px}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:none}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #c47843;outline-offset:3px}
+nav button{padding:11px 1px 9px;font-size:15px;border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--muted)}
+nav button[aria-pressed=true]{color:var(--pine);font-weight:700;border-color:currentColor}
+nav button:hover{color:var(--pine)}
+#prompt{line-height:1.85;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.actions{gap:16px;margin:17px 0;flex-wrap:wrap}
+#copy{display:inline-flex;justify-content:center;align-items:center;gap:9px;padding:11px 22px;background:var(--pine);border-radius:8px;color:white;font-weight:600}
+#copy:hover{background:#133e30}
+#status{font-size:14px;color:var(--muted)}
+#next{font-size:15px;padding-top:15px;border-top:1px dashed var(--line);color:var(--muted)}
+footer{margin:20px 2px 0;color:var(--muted);font-size:14px}
+footer p+p{margin-top:5px}
+@media(max-width:660px){
+main{width:91%}header{padding-bottom:11px}.brand{font-size:16px;gap:7px}small{font-size:12px}
+h1{font-size:clamp(22px,6.8vw,30px);margin:18px 0}
+.steps{grid-template-columns:1fr;gap:14px;margin-bottom:18px}
+.steps p{margin-top:3px}h2{font-size:17px}.sheet{padding:18px 16px}
+nav{gap:0;justify-content:space-between;margin:5px 0 12px}nav button{font-size:14px}
+#prompt{font-size:15px;line-height:1.75}.actions{gap:7px;margin:12px 0}#copy{width:100%}#status{font-size:13px}#next{font-size:14px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand">
+<svg width="42" height="34" viewBox="0 0 44 36" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" aria-hidden="true">
+<circle cx="22" cy="14" r="7" fill="#dc884c" stroke="none"/>
+<path d="M22 1v2m-9 1 2 2m-6 5 2 .5M31 4l-2 2m6 5-2 .5" stroke="#a7522b"/>
+<path d="M22 21Q15 14 2 15v14q12-1 20 5 8-6 20-5V15q-13-1-20 6v13Z" fill="#f8f6ef"/>
+<path d="M7 20q6 0 10 3m20-3q-6 0-10 3"/>
+</svg>我的助理
+</div>
+<small>本地验证版 · 0.12.0-rc1</small>
+</header>
+<h1>第一次用，先试一件小事</h1>
+<div class="steps">
+<section>
+<h2><span>01</span>完整解压压缩包</h2>
+<p>在电脑上选个独立的本地位置，完整解压 ZIP。避开云盘、旧知识库和同名文件夹。</p>
+</section>
+<section>
+<h2><span>02</span>用桌面 AI 打开「我的助理」</h2>
+<p>用已登录、能读写本机文件的桌面 AI，选「打开文件夹」，打开含有本页的<b>外层文件夹</b>。</p>
+</section>
+</div>
+<section class="sheet">
+<h2><span>03</span>选一件事，复制给桌面 AI</h2>
+<nav aria-label="选择要试的事">
+<button type="button" aria-pressed="true">写邀请</button>
+<button type="button" aria-pressed="false">整理电脑</button>
+<button type="button" aria-pressed="false">推进项目</button>
+</nav>
+<p id="prompt" tabindex="0"><span>请先读 AGENTS.md 和 .tools/FIRST_RUN.md，确认这里是已有的「我的助理」工作区，不要重新建库。</span><span id="task">用虚构的「读书分享会」试写一条发给朋友的邀请，周五晚 7 点，地点待定。请把草稿保存在这个工作区，告诉我在哪儿看，不要发出去。</span></p>
+<div class="actions">
+<button type="button" id="copy">
+<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+<rect x="7" y="6" width="11" height="12" rx="2"/><path d="M4 14a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/>
+</svg>复制这段话</button>
+<span id="status" role="status">粘贴到桌面 AI 的聊天框里发送，无需输入命令。</span>
+</div>
+<p id="next"><b>写好后，试试改时间。</b> 对它说「改到周六，其他不变，保存新版」。再用同一文件夹开个新聊天，问「读书分享会什么时候、在哪儿？」看它能否找到新版，答出周六晚 7 点、地点待定。</p>
+</section>
+<footer>
+<p><b>资料范围</b>　本页离线显示，不访问电脑里的其他文件，也不调用模型。桌面 AI 可能把看到的文件名和内容发给它的模型，请先用虚构或脱敏资料。</p>
+<p><b>运行条件</b>　让 AI 检查能否运行 Python 3.10 或更高版本。缺少环境时，先口述做一份普通草稿，暂时不能算已接上工作区。</p>
+<p><b>查看笔记</b>　Obsidian 可选。只用它打开内层「我的知识库」，从「从这里开始.md」读起。</p>
+</footer>
+</main>
+<script>
+const promptText = document.getElementById('prompt');
+const task = document.getElementById('task');
+const next = document.getElementById('next');
+const statusText = document.getElementById('status');
+const hint = statusText.textContent;
+const choices = document.querySelectorAll('nav button');
+const scenes = [
+  [task.textContent, next.textContent],
+  ['只列我主目录第一层可选的个人文件夹，等我选定并同意后，才按类型盘点所选范围的文件名和大小。读正文前必须让我另选文件并明确确认。保留原件，禁止上传、移动、改名或删除。',
+   '先看它停在哪里。 你应该只看到可选的文件夹名称。若桌面 AI 无权查看主目录，可以自己告诉它一个小文件夹的位置。'],
+  ['帮我推进虚构的「小店周末上新」项目。新品照片已拍好，价格还没定。请只根据这两条信息写一份简短进度，列出下一步，保存在这个工作区并告诉我位置。不要发布。',
+   '试着接着做。 在同一文件夹新开聊天，问「小店周末上新还有什么没定？」看它能否找到刚才的记录，指出价格待定。']
+];
+let revision = 0;
+choices.forEach((button, index) => button.addEventListener('click', () => {
+  revision++;
+  choices.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  task.textContent = scenes[index][0];
+  const [label, detail] = scenes[index][1].split(/ (.*)/s);
+  const strong = document.createElement('b');
+  strong.textContent = label;
+  next.replaceChildren(strong, ' ' + detail);
+  statusText.textContent = hint;
+}));
+document.getElementById('copy').addEventListener('click', async () => {
+  const request = ++revision;
+  try {
+    await navigator.clipboard.writeText(promptText.textContent);
+    if (request === revision) statusText.textContent = '已复制。回到桌面 AI，粘贴后发送。';
+  } catch {
+    if (request !== revision) return;
+    statusText.textContent = '请手动选中上文，按 ⌘C 或 Ctrl+C，或长按复制。';
+    const selection = window.getSelection();
+    if (!selection) return;
+    promptText.focus();
+    const range = document.createRange();
+    range.selectNodeContents(promptText);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    if (selection.toString()) statusText.textContent = '文字已选中，请按 ⌘C 或 Ctrl+C，或长按复制。';
+  }
+});
+</script>
+</body>
+</html>

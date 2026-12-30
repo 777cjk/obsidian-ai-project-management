@@ -65,7 +65,8 @@ DENY_DIRECTORY_NAMES = {
     "keychains", "keychain", "cookies", "browser", "browsers", "profiles",
     "chrome", "firefox", "safari", "wechat", "xwechat_files", "weixin",
     ".ssh", ".gnupg", "application support", "application data", "caches",
-    "saved application state", "containers", "group containers",
+    "saved application state", "containers", "group containers", "wechat files",
+    "微信文件", "微信", "钥匙串", "密码", "密钥", "凭证", "浏览器",
 }
 DENY_FILE_NAMES = {
     "credentials", "credentials.json", "credential.json", "secrets", "secrets.json",
@@ -74,6 +75,10 @@ DENY_FILE_NAMES = {
 }
 DENY_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".kdbx", ".sqlite", ".sqlite3", ".db"}
 SECRET_NAME_PARTS = {"credential", "credentials", "secret", "secrets", "password", "passwd", "token", "tokens", "privatekey"}
+SENSITIVE = re.compile(
+    r"密码|密钥|凭证|私钥|助记词|口令|令牌|卡密|钥匙串|微信文件|浏览器数据|"
+    r"api[ _-]?key|private[ _-]?key|access[ _-]?key|cookies?|wechat files", re.I
+)
 SECRET_LINE_RE = re.compile(
     r"(?i)(?:\b(api[_ -]?key|access[_ -]?token|refresh[_ -]?token|password|passwd|secret|cookie|authorization)\b\s*[:=]\s*\S+|"
     r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}|\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16})\b)"
@@ -157,6 +162,7 @@ def denied_path(path: Path, root: Path) -> tuple[bool, str | None]:
     name_parts = {part for part in re.split(r"[^a-z0-9]+", name) if part}
     if (
         name in DENY_FILE_NAMES
+        or SENSITIVE.search(name) or SECRET_LINE_RE.search(name)
         or name.startswith(".env")
         or name_parts.intersection(SECRET_NAME_PARTS)
         or path.suffix.casefold() in DENY_SUFFIXES
@@ -198,8 +204,9 @@ def iter_files(root: Path, on_skip: Any | None = None, on_directory: Any | None 
                 on_skip(Path(current), "assistant_workspace")
             continue
         current_path = Path(current)
-        if on_directory:
-            on_directory(current_path)
+        if on_directory and on_directory(current_path) is False:
+            directories[:] = []
+            continue
         kept: list[str] = []
         for directory in sorted(directories):
             candidate = current_path / directory
@@ -207,7 +214,7 @@ def iter_files(root: Path, on_skip: Any | None = None, on_directory: Any | None 
                 if on_skip is not None:
                     on_skip(candidate, 'directory_link')
                 continue
-            if directory.casefold() in DENY_DIRECTORY_NAMES:
+            if directory.casefold() in DENY_DIRECTORY_NAMES or denied_path(candidate, current_path)[0]:
                 if on_skip is not None:
                     on_skip(candidate, "sensitive_or_cache_directory")
                 continue
@@ -238,7 +245,7 @@ def discover_roots(home: Path, explicit_sources: list[str], *, only_sources: boo
         resolved = value.resolve(strict=True)
         if not resolved.is_file() and not resolved.is_dir():
             return
-        if any(part.casefold() in DENY_DIRECTORY_NAMES for part in resolved.parts):
+        if any(part.casefold() in DENY_DIRECTORY_NAMES or SENSITIVE.search(part) for part in resolved.parts):
             if explicit:
                 raise ValueError("所选来源位于已排除的敏感目录")
             return

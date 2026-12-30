@@ -379,6 +379,66 @@ class HandoffTests(unittest.TestCase):
             args.extend(["--revision", revision])
         return self.cli(*args, fail=fail)
 
+    def test_shared_name_asks_before_opening_or_creating_a_third_card(self):
+        short = "小满约拍"
+        early = self.read(short)["revision"]
+        first, second = short + "·春日场", short + "·夏夜场"
+        for full, path in [(first, self.a), (second, self.b)]:
+            self.save(full, path, path.read_text(encoding="utf-8"), self.read(full)["revision"])
+        extra = self.a.with_name("待核对.md")
+        extra.write_bytes("不应误建第三场".encode())
+        folder = self.vault / "事项"
+        before = {p.name: p.read_bytes() for p in folder.iterdir()}
+        with self.subTest("shared name"):
+            result = self.read(short)
+            self.assertEqual(set(result.get("project_candidates", [])), {first, second})
+            self.assertTrue(result["requires_review"])
+            for k in ("history", "revision", "handoff", "current_artifact", "hits", "draft"):
+                self.assertFalse(result[k], k)
+            for value in ("东门", "桥边"):
+                self.assertNotIn(value, str(result))
+        with self.subTest("early token"):
+            refused = self.save(short, extra, "误建", early, fail=True)
+            self.assertEqual(refused["code"], "project_ambiguous")
+            self.assertEqual({p.name: p.read_bytes() for p in folder.iterdir()}, before)
+        for full, path in [(first, self.a), (second, self.b)]:
+            self.assertEqual(self.read(full)["current_artifact"]["path"], path.relative_to(self.vault).as_posix())
+
+    def test_registered_title_and_confirmed_alias_take_priority_over_prefixes(self):
+        short = "晨光"
+        self.save(short, self.a, "东门", self.read(short)["revision"])
+        for suffix in ("周六", "周日"):
+            full = short + suffix
+            item = self.a.with_name(full + ".md")
+            item.write_bytes(full.encode())
+            self.save(full, item, full, self.read(full)["revision"])
+        self.assertIn("东门", self.read(short)["handoff"])
+        self.cli("bind", "--project", short, "--alias", "晨", "--confirm")
+        reviewed = self.read(short)
+        self.assertTrue(reviewed["requires_review"])  # Binding changed the scope.
+        self.assertEqual(self.read("晨")["revision"], reviewed["revision"])
+        self.save(short, self.a, "东门", reviewed["revision"])
+        self.assertIn("东门", self.read("晨")["handoff"])
+
+    def test_ambiguous_query_waits_for_scope_before_returning_sources(self):
+        prefix = "湖畔"
+        for full, path in [("湖畔上午", self.a), ("湖畔下午", self.b)]:
+            self.save(full, path, full, self.read(full)["revision"])
+        (self.source / "通用.txt").write_bytes("湖畔其他场次的青石桥".encode())
+        plan = self.cli("plan", "--source", self.source)
+        self.cli("build", "--confirm", plan["confirm"])
+        result = self.cli("resume", "--project", prefix, "--query", "青石桥")
+        self.assertTrue(result["requires_review"])
+        self.assertFalse(result["hits"])
+        self.assertIsNone(result["revision"])
+        scoped = self.home / "另有独立约定.txt"
+        scoped.write_bytes("湖畔独立项目，周二集合".encode())
+        plan = self.cli("plan", "--project", prefix, "--source", scoped)
+        self.cli("build", "--confirm", plan["confirm"])
+        exact = self.read(prefix)
+        self.assertTrue(exact["revision"])
+        self.assertIn(str(scoped), [row["source"] for row in exact["hits"]])
+
     def test_owner_and_revision_are_independent_even_for_old_links(self):
         a, b = self.read("甲")["revision"], self.read("乙")["revision"]
         self.assertNotEqual(a, b)

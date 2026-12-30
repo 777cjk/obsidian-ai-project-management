@@ -1,12 +1,12 @@
 # Windows 首次配置
 
-维护者在干净 Windows 上验证 0.11.0 候选时，请先解压指定包，再把下面整段发给已登录、能运行本机命令和读写文件的桌面 AI。普通网页聊天无法直接操作本机。
+维护者在干净 Windows 上验证 0.12.0-rc1 候选时，请先解压指定包，再把下面整段发给已登录、能运行本机命令和读写文件的桌面 AI。普通网页聊天无法直接操作本机。
 
 ```text
 请在这台 Windows 电脑上帮我实际配置个人知识库和 AI 助理。
 仓库 https://github.com/777cjk/obsidian-ai-project-management
 
-确认你能在本机运行 Windows 命令和读写文件。使用我指定的 0.11.0 候选包或对应提交，在独立短路径完整解压，核对根目录 VERSION。不要自行改用 main 或覆盖同名目录。读 WINDOWS_SETUP_PROMPT.md 和 DEPLOYMENT.md 的 Windows 部分，核对入口，使用 Windows PowerShell。
+确认你能在本机运行 Windows 命令和读写文件。使用我指定的 0.12.0-rc1 候选包或对应提交，在独立短路径完整解压，核对根目录 VERSION。不要自行改用 main 或覆盖同名目录。读 WINDOWS_SETUP_PROMPT.md 和 DEPLOYMENT.md 的 Windows 部分，核对入口，使用 Windows PowerShell。
 
 确认当前桌面 AI 是 Codex 或 Claude Code，且只检测到这个客户端目录时，在仓库根目录执行
 .\setup-windows.cmd -AgentHost auto -InstallSkill
