@@ -13,6 +13,7 @@ note. The host can promote an approved asset through its own checkpoint later.
 from __future__ import annotations
 
 import argparse
+import codecs
 import datetime as dt
 import hashlib
 import io
@@ -267,6 +268,25 @@ def pdf_text(raw: bytes) -> str:
         raise ValueError("PDF 解析失败，请核对原件") from exc
 
 
+def text_encoding(raw: bytes) -> str:
+    """Only accept UTF-16 with a byte-order mark. Never guess from a filename."""
+    if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        raise ValueError("暂不支持 UTF-32。请保留原件，使用 UTF-8 副本。")
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return "utf-16"
+    return "utf-8-sig"
+
+
+def decode_text(raw: bytes) -> str:
+    try:
+        text = raw.decode(text_encoding(raw))
+    except UnicodeDecodeError as exc:
+        raise ValueError("无法读出文字。支持 UTF-8 或带字节序标记的 UTF-16，请保留原件。") from exc
+    if "\x00" in text:
+        raise ValueError("文件含空字符，无法确认为文本。请保留原件，使用 UTF-8 副本。")
+    return text
+
+
 def read_text_file(path: Path) -> tuple[bytes, str]:
     if path.is_symlink() or not path.is_file():
         raise ValueError(f"source 不是普通文件：{path}")
@@ -278,11 +298,7 @@ def read_text_file(path: Path) -> tuple[bytes, str]:
         return raw, pdf_text(raw)
     if path.suffix.lower() in {".docx", ".pptx", ".xlsx"}:
         return raw, office_document_text(raw, path.suffix.lower())
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise ValueError(f"只支持 UTF-8 文本：{path}") from exc
-    return raw, text
+    return raw, decode_text(raw)
 
 
 def office_document_text(raw: bytes, suffix: str) -> str:
@@ -822,7 +838,7 @@ def ingest(args: argparse.Namespace) -> dict[str, Any]:
                 "name": (
                     "pypdf" if pdf else "ooxml-visible-text"
                     if path.suffix.lower() in {".docx", ".pptx", ".xlsx"}
-                    else "utf-8-fixture"
+                    else "utf-16" if text_encoding(raw) == "utf-16" else "utf-8-fixture"
                 ),
                 "version": "1",
             },

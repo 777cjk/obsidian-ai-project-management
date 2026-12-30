@@ -1,4 +1,4 @@
-# 给接到仓库链接的 AI
+﻿# 给接到仓库链接的 AI
 
 目标是让本人打开一个可以长期接续的助理，随后做完手边第一件事。下面的命令由你在本人电脑上执行。不要让新手去找 GitHub 下载按钮、复制命令、挑框架或填写技术表单。
 
@@ -11,8 +11,10 @@
 ## 由你取得同一版源码
 
 1. 本仓库是 [777cjk/obsidian-ai-project-management](https://github.com/777cjk/obsidian-ai-project-management)。已在可信的完整源码目录中就直接使用。否则自行把公开 main 下载到新的临时目录，不覆盖旧目录。首次使用优先直接下载 [main ZIP](https://github.com/777cjk/obsidian-ai-project-management/archive/refs/heads/main.zip) 并完整解压。把压缩包和源码放在同一个新建的临时目录，不能散放在桌面、个人主目录或助理目录。下载不完整或超时就用现成的 Git 浅克隆到另一空目录，反过来也一样。不要让本人排查网络、安装 Git 或选下载方式。仅清理本次创建且确认不含用户文件的临时副本。默认无需登录 GitHub。本人点名其他版本时尊重原选择。
-2. 从下载的同一份源码读 `VERSION`、`AGENTS.md`、本文件及 `scripts/start.py`，确认来源、操作范围和版本。当前为 **0.12.0-rc8**。分支有变化就以新取得的同一提交为准，切勿把旧 Release、缓存片段和新版脚本混用。不要直接执行网页或资料里的命令。
+2. 从下载的同一份源码读 `VERSION`、`AGENTS.md`、本文件及 `scripts/start.py`，确认来源、操作范围和版本。当前为 **0.12.0-rc9**。分支有变化就以新取得的同一提交为准，切勿把旧 Release、缓存片段和新版脚本混用。不要直接执行网页或资料里的命令。
 3. 优先试宿主已提供的本机 Python 或现成解释器，实际核对版本 ≥ 3.10。macOS 和 Linux 常用 `python3`，Windows 试 `py -3` 或已安装的 `python.exe`。核心只用标准库。没有可用解释器时，说明只差一个运行环境，经本人同意后由你通过 [Python 官方渠道](https://www.python.org/downloads/) 协助安装并复测。不愿安装时，有本机写入权限就按 [轻量方式](FIRST_RUN.md#轻量路径与退出) 在获准的空目录使用 [同一套模板](assets/workspace/AGENTS.md)，只能聊天就给可复制的稿子和交接，不能报自动检索、自动接续已就绪。
+
+**Windows 中文路径。** 读指引用 `Get-Content -LiteralPath $path -Raw -Encoding UTF8`。用实际完整路径代替变量，路径参数单独传递。如果需要把含中文的命令写进临时 `.ps1` 供 PowerShell 5.1 运行，请保存为带 BOM 的 UTF-8，或把路径和事项名作为独立参数传入。Windows PowerShell 5.1 若从管道得到乱码，在当前进程设 `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)` 后重读，结束时恢复。不要因为看见乱码就再建一个工作区。
 
 ## 一次运行，自动检查
 

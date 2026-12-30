@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import continuity
+import knowledge_loop
 
 LABEL = {"used": "实际采用", "unused": "没用这版", "unknown": "还不清楚"}
 LIMIT = 20
@@ -23,7 +24,7 @@ def _verify(artifact, vault, local):
     if not path.is_relative_to(vault / "成果") or path.suffix.lower() != ".md" or not path.is_file():
         raise ValueError("找不到已登记的 Markdown 成果")
     raw = path.read_bytes()
-    if not raw.decode("utf-8-sig").strip() or hashlib.sha256(raw).hexdigest() != artifact["sha256"]:
+    if not knowledge_loop.decode_text(raw).strip() or hashlib.sha256(raw).hexdigest() != artifact["sha256"]:
         raise ValueError("成果已变化，请重新接续核对")
 
 

@@ -294,7 +294,7 @@ def classify(relative: Path, root_label: str) -> tuple[str, list[str], int]:
 def format_kind(path: Path) -> tuple[bool, str, str]:
     suffix = path.suffix.casefold()
     if suffix in loop.TEXT_SUFFIXES - OFFICE_SUFFIXES:
-        return True, "utf-8", "text"
+        return True, "text", "text"  # Encoding is unknown until content access is approved.
     if suffix in OFFICE_SUFFIXES:
         return True, "ooxml-visible-text", "office"
     if suffix in METADATA_ONLY_SUFFIXES:

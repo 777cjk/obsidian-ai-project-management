@@ -61,6 +61,21 @@ class WindowsSetupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return json.loads(result.stdout)
 
+    def test_windows_powershell_can_read_first_chat_guides_by_default(self):
+        probe = """
+        $ErrorActionPreference = 'Stop'
+        foreach ($name in 'AGENTS.md','START.md','FIRST_TASK.md','FIRST_RUN.md','FOLLOW_UP.md',
+                 'WINDOWS_SETUP_PROMPT.md','assets/workspace/AGENTS.md') {
+            $path = (Resolve-Path -LiteralPath $name).Path
+            $text = Get-Content -LiteralPath $path -Raw
+            if ($text -cne [IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)) {
+                throw "Guide decoding mismatch: $name"
+            }
+        }
+        """
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", probe],
+                       cwd=self.source, env=self.env, check=True, timeout=30)
+
     def test_codex_python_exe_only_reopen_and_resume(self):
         # A ZIP-like source path, no Git metadata or py launcher, no CI UTF-8 override.
         self.source = self.root / "解压 目录"

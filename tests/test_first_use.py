@@ -14,6 +14,68 @@ class FirstUse(unittest.TestCase):
         self.script = self.workspace / ".tools" / "assistant.py"
         self.project = ["--project", "青苔约拍"]
 
+    def test_windows_unicode_after_preview_and_reopen(self):
+        folder = self.source / "观鸟 活动[周日]"
+        folder.mkdir()
+        other = folder / "旧稿.txt"
+        other.write_text("不应出现的地点", encoding="utf-8")
+        chosen = folder / "领队确认[最终].txt"
+        original = b"\xff\xfe" + "南门集合\r\n带上水和帽子\r\n雨天待确认".encode("utf-16-le")
+        chosen.write_bytes(original)
+        spec = ["--project", "周日观鸟"]
+        plan = self.cli("plan", *spec, "--source", chosen)
+        self.assertFalse(plan["source_content_read"])
+        self.assertNotIn("南门", str(plan))
+        self.assertFalse((self.workspace / ".sources/raw").exists())
+        built = self.cli("build", "--confirm", plan["confirm"])
+        self.assertEqual(built["counts"]["imported"], 1, built)
+        self.assertFalse(built["partial"])
+        self.assertEqual([p.read_bytes() for p in (self.workspace / ".sources/raw").iterdir()], [original])
+        ctx = self.cli("resume", *spec)
+        self.assertEqual(len(ctx["hits"]), 1)
+        self.assertIn("南门", str(ctx["hits"]))
+        self.assertIn("带上水和帽子", str(ctx["hits"][0]["signals"]))
+        self.assertNotIn("不应出现", str(ctx))
+        first = b"\xff\xfe" + "周日，南门集合。\r\n".encode("utf-16-le")
+        for name, content in (("初稿", first), ("新版", "周日，南门集合。记得带水。".encode())):
+            path = "成果/" + name + ".md"
+            (self.vault / path).write_bytes(content)
+            saved = self.cli("save", *spec, "--artifact", path, "--result", name,
+                             "--revision", ctx["revision"], "--evidence", "领队确认",
+                             "--ref", ctx["hits"][0]["ref"], "--next", "问领队雨天是否改期")
+            self.assertTrue(saved["readback"])
+            ctx = self.cli("resume", *spec)
+            self.assertEqual(ctx["current_artifact"]["path"], path)
+            self.assertTrue(ctx["current_artifact"]["matches_record"])
+            if name == "初稿":
+                self.cli("feedback", *spec, "--outcome", "unused", "--note", "还要改一下",
+                         "--revision", ctx["revision"], "--confirm")
+                self.assertEqual(self.cli("week")["counts"]["unused"], 1)
+                week = self.cli("follow-up", *spec, "--mode", "week")["weekly"]
+                self.assertEqual(week["counts"]["unused"], 1)
+                ctx = self.cli("resume", *spec)
+        back = self.cli("follow-up")["selected"]
+        self.assertEqual(back["current_artifact"]["path"], "成果/新版.md")
+        self.assertEqual(back["next_action"], "问领队雨天是否改期")
+        self.assertEqual((self.vault / "成果/初稿.md").read_bytes(), first)
+        self.assertEqual(chosen.read_bytes(), original)
+
+    def test_windows_text_does_not_guess_or_skip_content_checks(self):
+        folder = self.source / "编码"
+        folder.mkdir()
+        samples = {"无标记": b"A\x00B\x00", "不完整": b"\xff\xfeA", "不支持": "例".encode("utf-32"),
+                   "需跳过": "password = private-example-0123456789".encode("utf-16"),
+                   "确认": b"\xfe\xff" + "已确认日期".encode("utf-16-be")}
+        for name, data in samples.items():
+            (folder / (name + ".txt")).write_bytes(data)
+        plan = self.cli("plan", *self.project, "--source", folder)
+        self.assertEqual(plan["counts"]["selected"], len(samples))
+        result = self.cli("build", "--confirm", plan["confirm"])
+        self.assertTrue(result["partial"])
+        self.assertEqual(result["counts"]["imported"], 1, result)
+        self.assertEqual([p.read_bytes() for p in (self.workspace / ".sources/raw").iterdir()], [samples["确认"]])
+        self.assertIn("已确认日期", str(self.cli("resume", *self.project)["hits"]))
+
     def test_personal_scope_is_pinned_and_reading_requires_a_new_choice(self):
         self.assertEqual(Path(self.created["workspace"]), self.workspace)
         self.assertEqual(len(self.created["frameworks"]), 3)

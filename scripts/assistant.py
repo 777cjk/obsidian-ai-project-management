@@ -172,7 +172,7 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.12.0-rc8"
+    target = "0.12.0-rc9"
     if old in ("0.7.0", "0.7.1", "0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
@@ -224,12 +224,12 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "df4c9a5f7cf4ab400c450dd26098d4dd29c4fc30f62c80616b5c0a282fa5add2",
                 "VERSION": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
             })
-    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7"):
+    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7", "0.12.0-rc8"):
         # Three distinct embedded bundles shipped with the same VERSION.
         # Match the complete LF-normalized set, never a mix of individual builds.
         versions = {"0.12.0-rc1": RC1_FILES, "0.12.0-rc2": RC2_FILES, "0.12.0-rc3": RC2_FILES,
                     "0.12.0-rc4": RC4_FILES, "0.12.0-rc5": RC5_FILES, "0.12.0-rc6": RC6_FILES,
-                    "0.12.0-rc7": RC6_FILES}
+                    "0.12.0-rc7": RC6_FILES, "0.12.0-rc8": RC6_FILES}
         expected = {name: loop.digest_bytes(local(tools, name).read_bytes().replace(b"\r\n", b"\n"))
                     for name in versions.get(old, OLD_TOOL_FILES)}
         known = {
@@ -255,10 +255,12 @@ def upgrade(args, base, vault, stage):
             known = {"044ba80d674c45e615ffecae551c10b36b71f196c1fff5d01971ff2ce000c880"}
         elif old == "0.12.0-rc7":
             known = {"8f07a18af9c13d78d7a6358b1246aad8dd5e8b088cd2a6631796389fdf7bef08"}
+        elif old == "0.12.0-rc8":
+            known = {"1f0eaf818da620bdcd4f786c7d1bc3b73b53b353df32c1f9b8f84008dd9f497f"}
         if continuity.fingerprint(expected) not in known:
             raise ValueError(f"工具不是已核对的原版 {old}，已保留原件")
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6 或 0.12.0-rc7，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6、0.12.0-rc7 或 0.12.0-rc8，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
@@ -571,13 +573,17 @@ def status(item):
     return "可回查"
 
 
-def digest(entry, stage, record):
+def digest(entry, stage, record, *, scoped):
     raw = local(stage, entry["raw_path"])
     binary, text = loop.read_text_file(raw)
     if loop.digest_bytes(binary) != entry["source_hash"]:
         raise ValueError("快照与来源不一致")
     signals = []
-    for n, line in enumerate(text.splitlines(), 1):
+    # A short approved notice often puts essentials on unlabelled lines after the first.
+    lines = text.splitlines()
+    short_note = (scoped and raw.suffix.lower() in {".txt", ".md"}
+                  and len(text) <= 480 and len(lines) <= 6)
+    for n, line in enumerate(lines, 1):
         line = scan.redacted_line(line)
         if not line:
             continue
@@ -588,7 +594,7 @@ def digest(entry, stage, record):
             kind = "待核对"
         elif re.search(r"目标|负责|计划|我叫|我在|我希望|要求", line):
             kind = "背景线索"
-        if kind != "摘要" or not signals:
+        if short_note or kind != "摘要" or not signals:
             signals.append([n, kind, line[:160]])
     if raw.suffix.lower() == ".json":
         creative = creative_recall.preview(text)
@@ -604,7 +610,7 @@ def digest(entry, stage, record):
         "sha": entry["source_hash"],
         "raw": entry["raw_path"],
         "signals": signals[-6:],
-        "parser": record["parser"],
+        "parser": loop.text_encoding(binary) if record["source_kind"] == "text" else record["parser"],
         "id": loop.digest_text(entry["source_id"])[:12],
     }
 
@@ -698,7 +704,7 @@ def build(args, base, vault, stage):
         key = row["path"]
         if key in successful:
             entry = entries[successful[key]]
-            item = digest(entry, stage, row)
+            item = digest(entry, stage, row, scoped=bool(data["project"]))
             item["project"] = data["project"]
             if key in data["ingest"]:
                 record = data["ingest"][key]
@@ -1455,7 +1461,7 @@ def save(args, base, vault, stage):
     ):
         raise ValueError("先把可读的成果写入库中「成果」目录下的 Markdown 文件")
     content = artifact.read_bytes()
-    if not content.decode("utf-8-sig").strip():
+    if not loop.decode_text(content).strip():
         raise ValueError("成果正文为空，请先核对内容")
     artifact_hash = loop.digest_bytes(content)
     if any(not v.strip() or scan.SECRET_LINE_RE.search(v) for v in (args.result, args.next, args.evidence)):
