@@ -294,11 +294,15 @@ def read_text_file(path: Path) -> tuple[bytes, str]:
     if size > MAX_FILE_BYTES:
         raise ValueError(f"文件超过 {MAX_FILE_BYTES} bytes：{path}")
     raw = path.read_bytes()
-    if path.suffix.lower() == ".pdf":
-        return raw, pdf_text(raw)
-    if path.suffix.lower() in {".docx", ".pptx", ".xlsx"}:
-        return raw, office_document_text(raw, path.suffix.lower())
-    return raw, decode_text(raw)
+    return raw, document_text(raw, path.suffix.lower())
+
+
+def document_text(raw: bytes, suffix: str) -> str:
+    if suffix == ".pdf":
+        return pdf_text(raw)
+    if suffix in {".docx", ".pptx", ".xlsx"}:
+        return office_document_text(raw, suffix)
+    return decode_text(raw)
 
 
 def office_document_text(raw: bytes, suffix: str) -> str:

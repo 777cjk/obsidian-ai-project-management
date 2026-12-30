@@ -48,6 +48,7 @@ def after_setup(reused):
     return {
         "guide": ".tools/" + GUIDE,
         "when_unspecified": cue(returning=reused),
+        "auto_library": "请求自动建库时先用 auto-library 预览，说明范围与留存，等一次同意后执行。已入库用 resume 查证。",
         "external_files": "列文件名后先说只预览不打开。本人选好后只做 plan，等下一次同意才读正文。",
         "if_task_given": "先用已有信息。能做就做，缺关键事实只问一个。不要让本人再选一遍。",
     }

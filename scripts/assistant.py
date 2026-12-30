@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+import auto_library
 import catalog
 import first_task
 import follow_up
@@ -54,7 +55,7 @@ PAGES = ("AGENTS.md", *(f"{VAULT}/{name}" for name in (
     *(f"框架/{name}.md" for name in FRAMEWORKS),
 )))
 RC6_FILES = (*RC5_FILES, *("workspace/" + page for page in PAGES))
-TOOL_FILES = RC6_FILES
+TOOL_FILES = (*RC6_FILES, "auto_library.py")
 ROOT_FILES = ("FIRST_RUN.md", "VERSION", first_task.GUIDE, follow_up.GUIDE)
 ARTIFACT_LINK = re.compile(r"^\[打开这版成果\]\(\.\./([^)]+)\)(?: · ([0-9a-f]{12})\b)?", re.M)
 
@@ -201,7 +202,7 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.12.0-rc10"
+    target = "0.12.0-rc11"
     if old in ("0.7.0", "0.7.1", "0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
@@ -253,12 +254,13 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "df4c9a5f7cf4ab400c450dd26098d4dd29c4fc30f62c80616b5c0a282fa5add2",
                 "VERSION": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
             })
-    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7", "0.12.0-rc8", "0.12.0-rc9"):
+    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7", "0.12.0-rc8", "0.12.0-rc9", "0.12.0-rc10"):
         # Three distinct embedded bundles shipped with the same VERSION.
         # Match the complete LF-normalized set, never a mix of individual builds.
         versions = {"0.12.0-rc1": RC1_FILES, "0.12.0-rc2": RC2_FILES, "0.12.0-rc3": RC2_FILES,
                     "0.12.0-rc4": RC4_FILES, "0.12.0-rc5": RC5_FILES, "0.12.0-rc6": RC6_FILES,
-                    "0.12.0-rc7": RC6_FILES, "0.12.0-rc8": RC6_FILES, "0.12.0-rc9": RC6_FILES}
+                    "0.12.0-rc7": RC6_FILES, "0.12.0-rc8": RC6_FILES, "0.12.0-rc9": RC6_FILES,
+                    "0.12.0-rc10": RC6_FILES}
         expected = {name: loop.digest_bytes(local(tools, name).read_bytes().replace(b"\r\n", b"\n"))
                     for name in versions.get(old, OLD_TOOL_FILES)}
         known = {
@@ -288,10 +290,12 @@ def upgrade(args, base, vault, stage):
             known = {"1f0eaf818da620bdcd4f786c7d1bc3b73b53b353df32c1f9b8f84008dd9f497f"}
         elif old == "0.12.0-rc9":
             known = {"e60f24f57f45b304fc1ad60fd170c6a3a3d74def75cfdf3ddbc147f9b83e182a"}
+        elif old == "0.12.0-rc10":
+            known = {"9feea882b6fe9d7ab8f0267ead8c4ba54f605d8c47a8f947815e3e2d99bf27e3"}
         if continuity.fingerprint(expected) not in known:
             raise ValueError(f"工具不是已核对的原版 {old}，已保留原件")
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6、0.12.0-rc7、0.12.0-rc8 或 0.12.0-rc9，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6、0.12.0-rc7、0.12.0-rc8、0.12.0-rc9 或 0.12.0-rc10，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
@@ -664,7 +668,7 @@ def publish_generated(base, name, body):
     return target.relative_to(base / VAULT).as_posix()
 
 
-def render(base, library, report, skipped):
+def render(base, library, report, skipped, *, reviewed=None):
     groups = defaultdict(list)
     for item in library.values():
         groups[item["category"]].append(item)
@@ -685,7 +689,7 @@ def render(base, library, report, skipped):
     for group, items in sorted(groups.items()):
         lines += ["", f"## {clean(group)} · {len(items)} 份", ""]
         for item in sorted(items, key=lambda x: x["path"]):
-            state = status(item)
+            state = status(item) if reviewed is None or item["path"] in reviewed else "本轮未核对"
             title = clean(item["root"] + " / " + item["folder"])
             key = item["id"]
             lines += [f"### {title}", "", f"{state} · {key} · 版本 {item['sha'][:10]}"]
@@ -1709,6 +1713,7 @@ def main():
     s.add_argument("--revision", help="必填，最近一次同事项和同类型 resume 返回的接续版本")
     s.add_argument("--standard")
     s.add_argument("--confirm-standard", action="store_true")
+    auto_library.register(cmds)
     follow_up.command(cmds.add_parser("follow-up", help="回来时先做一件事、理资料或看近七天"))
     daily = cmds.add_parser("day", help="对照近期目标和可用时间，检查所有已登记事项")
     daily.add_argument("--minutes", type=int)
@@ -1779,6 +1784,8 @@ def main():
             result = (
                 initialize(base, vault, stage)
                 if args.command == "init"
+                else auto_library.run(args, sys.modules[__name__], base, vault, stage)
+                if args.command == "auto-library"
                 else follow_up.run(args, sys.modules[__name__], base, vault, stage)
                 if args.command == "follow-up"
                 else wechat_exports.link(args, base, vault, stage, local)

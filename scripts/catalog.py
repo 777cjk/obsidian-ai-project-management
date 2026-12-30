@@ -29,6 +29,8 @@ FORMATS = {
 }
 KINDS = {"." + ext: kind for kind, exts in FORMATS.items() for ext in exts.split()}
 REASONS = {
+    "hidden_or_mount": "隐藏目录或挂载点",
+    "hidden_or_hardlink": "隐藏文件或多处硬链接",
     "sensitive_or_cache_directory": "敏感或缓存目录",
     "credential_or_secret_pattern": "疑似凭证或敏感名称",
     "assistant_workspace": "助理工作区或工具目录",
@@ -63,6 +65,13 @@ def literal(path):
 def is_mount(path):
     # Path.is_mount does not support Windows in Python 3.10/3.11.
     return path == path.parent if sys.platform == "win32" else path.is_mount()
+
+
+def hidden(path, info=None):
+    if path.name.startswith("."):
+        return True
+    attrs = getattr(info or path.lstat(), "st_file_attributes", 0)
+    return bool(attrs & (stat.FILE_ATTRIBUTE_HIDDEN | stat.FILE_ATTRIBUTE_SYSTEM))
 
 
 def select_roots(args, home, skipped):
@@ -118,7 +127,7 @@ def link(path, title):
     return f"[[{path[:-3]}|{title}]]"
 
 
-def run(args, base, vault, stage, *, local, clean, put, publish_generated):
+def run(args, base, vault, stage, *, local, clean, put, publish_generated, collect=None):
     skipped, counts = Counter(), Counter()
     roots = select_roots(args, Path.home().resolve(), skipped)
     # Isolate different selections so an older page never refers to the wrong root numbers.
@@ -149,6 +158,14 @@ def run(args, base, vault, stage, *, local, clean, put, publish_generated):
         skipped[reason] += 1
 
     def visit(directory):
+        if collect:
+            try:
+                if hidden(directory) or is_mount(directory):
+                    skipped["hidden_or_mount"] += 1
+                    return False
+            except OSError:
+                skipped["unreadable_directory"] += 1
+                return False
         if sensitive(directory.name) or scan.denied_path(directory, directory.parent)[0]:
             skipped["sensitive_or_cache_directory"] += 1
             return False
@@ -170,6 +187,11 @@ def run(args, base, vault, stage, *, local, clean, put, publish_generated):
             except (OSError, RuntimeError):
                 skipped["stat_error"] += 1
                 continue
+            if collect:
+                if hidden(path, info) or info.st_nlink > 1:
+                    skipped["hidden_or_hardlink"] += 1
+                    continue
+                collect(root, path, relative, info)
             group = kind(path)
             topic = scan.classify(relative, "")[0]
             size = info.st_size
@@ -189,7 +211,8 @@ def run(args, base, vault, stage, *, local, clean, put, publish_generated):
         "# 电脑清单", "",
         f"共 {files} 份，合计 {total:,} 字节。超过 {loop.MAX_FILE_BYTES // 2**20} MiB 的有 {large} 份。",
         "已遍历所选范围，排除项见下方。" if complete else "部分位置无法遍历，清单不完整，请查看跳过原因。",
-        "仅按文件名和属性盘点，未打开或移动原件。主题提示待确认。", "",
+        ("这是目录清单。自动建库的正文读取结果另见资料地图，原件保留在原处。" if collect else
+         "仅按文件名和属性盘点，未打开或移动原件。主题提示待确认。"), "",
         "## 按类型浏览", "",
     ]
     for group in [*FORMATS, "其他"]:
