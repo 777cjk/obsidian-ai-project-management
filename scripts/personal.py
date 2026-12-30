@@ -7,7 +7,7 @@ import profile_scan as scan
 
 START = "<!-- assistant:personal:start -->"
 END = "<!-- assistant:personal:end -->"
-LABELS = {"focus": "近期目标", "minutes": "每天可用分钟", "preference": "协作偏好"}
+LABELS = {"role": "日常职责", "focus": "近期目标", "minutes": "每天可用分钟", "preference": "协作偏好"}
 KINDS = (("活动通知", "行前通知"),)
 RULES = "<!-- assistant:active-standards -->"
 
@@ -57,7 +57,7 @@ def profile(args, path, *, read, put, clean):
     before = parse_about(raw)
     after = before.copy()
     for key in LABELS:
-        value = getattr(args, key)
+        value = getattr(args, key, None)
         if key in args.clear:
             if value is not None:
                 raise ValueError("不能同时设置和停用同一项")

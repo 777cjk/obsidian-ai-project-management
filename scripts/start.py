@@ -17,7 +17,7 @@ import assistant as app
 
 ROOT = Path(__file__).resolve().parents[1]
 WELCOME = "开始使用.html"
-VERSION = "0.12.0-rc3"
+VERSION = "0.12.0-rc4"
 
 
 def run(script, work, *arguments):
@@ -39,7 +39,7 @@ def run(script, work, *arguments):
 def source_files():
     files = {}
     for name in app.TOOL_FILES:
-        parent = ROOT if name in ("FIRST_RUN.md", "VERSION") else ROOT / "scripts"
+        parent = ROOT if name in app.ROOT_FILES else ROOT / "scripts"
         path = app.local(parent, name)
         if not path.is_file() or not path.stat().st_size:
             raise ValueError("源码不全，请重新获取同一提交的完整目录。")
@@ -172,8 +172,9 @@ def prepare(args):
                 homepage=str(homepage), assistant=str(work / ".tools/assistant.py"),
                 frameworks=list(app.FRAMEWORKS), check_only=args.check,
                 sample_check="not_run" if args.check else "passed",
+                first_task=None if args.check else app.first_task.after_setup(known),
                 next="仅检查，未写入。" if args.check else
-                     "报告位置，按本人给出的任务交第一稿。未给任务时只问想先做哪件事。")
+                     "给出入口，读 .tools/FIRST_TASK.md。在同一条回复直接做已有任务，或只问一个贴近本人生活的问题。")
 
 
 if __name__ == "__main__":

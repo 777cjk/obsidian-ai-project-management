@@ -11,7 +11,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
 main{width:min(850px,91%);margin:0 auto;padding:clamp(18px,3.6vh,42px) 0 32px}
-header,.brand,.actions,.modes,.heading,h2,nav,.stages{display:flex;align-items:center}
+header,.brand,.actions,.modes,.heading,nav,.stages{display:flex;align-items:center}
 header{justify-content:space-between;padding-bottom:13px;border-bottom:1px solid var(--line)}
 .brand{gap:11px;color:var(--pine);font-weight:700;font-size:18px;letter-spacing:.07em}
 small{font-size:13px;color:var(--muted)}
@@ -19,25 +19,30 @@ h1,h2,p{margin:0}
 .heading{justify-content:space-between;flex-wrap:wrap;gap:14px;margin:clamp(20px,3.6vh,38px) 0 22px}
 h1{font:600 clamp(27px,3.6vw,38px)/1.35 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:.02em}
 button{font:inherit;cursor:pointer;border:0;color:inherit;background:none;min-height:42px;line-height:1.4}
-button:focus-visible,[tabindex]:focus-visible{outline:3px solid #b75e2f;outline-offset:3px}
+button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid #b75e2f;outline-offset:3px}
 .modes{background:var(--sheet);border:1px solid var(--line);padding:3px;border-radius:11px}
 .modes button{padding:7px 16px;color:var(--muted);font-size:15px;border-radius:8px;min-height:38px}
 .modes button[aria-pressed=true]{background:var(--pine);color:white;font-weight:600}
-.steps{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-bottom:23px}
-h2{gap:12px;font-size:18px;line-height:1.5}
-h2 span{font:italic 21px/1.2 Georgia,serif;color:var(--rust);flex:0 0 23px}
-.steps p{margin:6px 0 0 35px;color:var(--muted);font-size:15px}
+h2{font-size:17px;line-height:1.5}
 b{font-weight:600;color:var(--ink)}
-.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 14px #2e3f2905;padding:22px 29px}
-nav{gap:clamp(12px,3vw,36px);flex-wrap:wrap;border-bottom:1px solid var(--line);margin:8px 0 16px}
-nav button{padding:10px 1px 9px;font-size:15px;border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--muted)}
-nav button[aria-pressed=true]{color:var(--pine);font-weight:700;border-color:currentColor}
+.steps{margin:-7px 0 20px;color:var(--muted);font-size:15px}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:15px;box-shadow:0 4px 14px #2e3f2905;padding:23px 29px}
+.starts{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.starts button{min-height:50px;padding:8px 4px;border-radius:9px;border:1px solid var(--line);font-weight:600}
+.starts button[aria-pressed=true]{background:var(--sage);border-color:var(--pine);color:var(--pine);box-shadow:inset 0 0 0 1px var(--pine)}
+.starts button[aria-pressed=true]::before{content:"";display:inline-block;width:.35em;height:.65em;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.08em) rotate(45deg);margin-right:.7em}
+summary{font-size:15px;color:var(--pine);cursor:pointer;padding:10px 0;width:fit-content;max-width:100%}
+summary:hover{text-decoration:underline;text-underline-offset:4px}
+#more{border-bottom:1px solid var(--line);margin:3px 0 18px}
+#more nav{justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+#more button{padding:7px 11px;font-size:15px;border-radius:7px;color:var(--muted)}
+#more button[aria-pressed=true]{color:var(--pine);background:var(--sage);font-weight:700;text-decoration:underline;text-underline-offset:4px}
 button[aria-pressed=false]:hover{color:var(--pine);background:var(--sage)}
 .stages{gap:6px;margin:0 0 14px}
 .stages button{padding:5px 14px;border-radius:7px;color:var(--muted);font-size:14px;min-height:38px}
 .stages button[aria-pressed=true]{color:var(--pine);background:var(--sage);font-weight:700}
 .stages span{color:#939b8c}
-#prompt{line-height:1.85;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+#prompt{margin-top:8px;line-height:1.85;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
 .actions{gap:16px;margin:17px 0;flex-wrap:wrap}
 #copy{display:inline-flex;justify-content:center;align-items:center;gap:9px;padding:11px 22px;background:var(--pine);border-radius:8px;color:white;font-weight:600}
 #copy:hover{background:#133e30}
@@ -49,14 +54,19 @@ footer p+p{margin-top:5px}
 header{padding-bottom:11px}.brand{font-size:16px;gap:7px}small{font-size:12px}
 .heading{margin:18px 0;gap:12px}h1{font-size:clamp(23px,6vw,30px)}
 .modes{width:100%}.modes button{flex:1;padding:5px}
-.steps{grid-template-columns:1fr;gap:13px;margin-bottom:18px}
-.steps p{margin-top:3px}h2{font-size:17px}.sheet{padding:17px 15px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:0 4px;margin:6px 0 12px}nav button{font-size:14px;padding:7px 0}
+.steps{margin:-4px 0 15px;font-size:14px}
+.sheet{padding:16px 14px}
+.starts{gap:5px}.starts button{font-size:clamp(13px,3.8vw,15px);min-height:45px;padding:6px 2px}
+.starts button[aria-pressed=true]::before{margin-right:.42em}
+summary{font-size:14px}
+#more{margin-bottom:14px}
+#more nav{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-bottom:8px}
+#more button{font-size:14px;padding:7px 0}
 .stages{justify-content:space-between;gap:2px;margin-bottom:10px}.stages button{font-size:13px;padding:5px 4px;flex:1}.stages span{font-size:12px}
 #prompt{font-size:15px;line-height:1.75}.actions{gap:7px;margin:12px 0}#copy{width:100%}#status{font-size:13px}#next{font-size:14px}
 }
 </style>
-<noscript><style>.modes,nav,.stages,.actions,#next{display:none}#prompt{margin-top:12px}</style></noscript>
+<noscript><style>.modes,nav,#more,.stages,.actions,#next{display:none}#prompt{margin-top:12px}</style></noscript>
 </head>
 <body>
 <main>
@@ -69,67 +79,66 @@ nav{display:grid;grid-template-columns:repeat(3,1fr);gap:0 4px;margin:6px 0 12px
 <path d="M7 20q6 0 10 3m20-3q-6 0-10 3"/>
 </svg>我的助理
 </div>
-<small>试用版 · 0.12.0-rc3</small>
+<small>试用版 · 0.12.0-rc4</small>
 </header>
 <div class="heading">
-<h1>从一条读书邀请开始</h1>
+<h1>先和你的助理聊两句</h1>
 <div class="modes" role="group" aria-label="我用哪种 AI">
 <button type="button" aria-pressed="true">桌面 AI</button>
 <button type="button" aria-pressed="false">网页聊天</button>
 </div>
 </div>
 <div class="steps" id="desktop">
-<section>
-<h2><span>01</span>找到「我的助理」</h2>
-<p>AI 已搭好时，直接用它给出的文件夹。拿到 ZIP 时才需要完整解压，避开云盘和旧知识库。</p>
-</section>
-<section>
-<h2><span>02</span>用桌面 AI 打开外层文件夹</h2>
-<p>登录后用「打开文件夹」选含本页的<b>「我的助理」</b>。如果 AI 不能读写文件或运行 Python 3.10+，切到「网页聊天」。</p>
-</section>
+<p>用桌面 AI 打开含本页的<b>「我的助理」</b>文件夹。已经打开了？直接复制下面的话就好。</p>
 </div>
 <div class="steps" id="web" hidden>
-<section>
-<h2><span>01</span>打开平时用的聊天网页</h2>
-<p>手机也能试。只把愿意分享的文字贴进去，不需要上传文件夹。网页聊天看不到你的本机工作区。</p>
-</section>
-<section>
-<h2><span>02</span>准备一条空白备忘录</h2>
-<p>每次把<b>最新稿和交接</b>一起手动保存。下次新开聊天，先贴这两样，再问下一步。</p>
-</section>
+<p>打开平时用的聊天网页，手机也可以。用自己的话说就好，不用上传文件或文件夹。</p>
 </div>
-<section class="sheet">
-<h2><span>03</span><b id="destination">选一件事，复制给桌面 AI</b></h2>
-<nav aria-label="选择要试的事">
-<button type="button" aria-pressed="true" data-scene="invite">写邀请</button>
+<section class="sheet" aria-labelledby="destination">
+<nav class="starts" aria-label="你想怎么开始">
+<button type="button" aria-pressed="true" data-scene="guide">带我开始</button>
+<button type="button" aria-pressed="false" data-scene="need">我有想法</button>
+<button type="button" aria-pressed="false" data-scene="materials">手上有资料</button>
+</nav>
+<details id="more">
+<summary>想先练一遍？试写读书邀请，或选其他场景</summary>
+<nav aria-label="选择练习场景">
+<button type="button" aria-pressed="false" data-scene="invite">写邀请</button>
 <button type="button" aria-pressed="false" data-scene="day">今日优先</button>
 <button type="button" aria-pressed="false" data-scene="week">七天复盘</button>
 <button type="button" aria-pressed="false" data-scene="files">整理电脑</button>
 <button type="button" aria-pressed="false" data-scene="project">推进项目</button>
 <button type="button" aria-pressed="false" data-scene="talk">练表达</button>
 </nav>
-<div class="stages" role="group" aria-label="读书分享会练习步骤">
+</details>
+<div class="stages" hidden role="group" aria-label="读书分享会练习步骤">
 <button type="button" aria-pressed="true">① 写初稿</button><span aria-hidden="true">›</span>
 <button type="button" aria-pressed="false">② 改时间</button><span aria-hidden="true">›</span>
 <button type="button" aria-pressed="false">③ 明天找稿</button>
 </div>
-<p id="prompt" tabindex="0"><span id="prefix">请先读 AGENTS.md 和 .tools/FIRST_RUN.md，核对 Python 3.10+，接续已有的「我的助理」，不要重新建库。默认不读工作区外的资料。</span><span id="task">用虚构的「读书分享会」试写一条给朋友的邀请，周五晚 7 点，地点待定。请把草稿保存在工作区，重开核对后告诉我文件位置，不要发送。</span></p>
+<h2 id="destination">把这句话发给桌面 AI</h2>
+<p id="prompt" tabindex="0" aria-live="polite" aria-atomic="true"><span id="prefix"></span><span id="task">请按 .tools/FIRST_TASK.md 带我开始，先问我一个容易回答的问题，帮我找出今天想做的一件小事。</span></p>
 <div class="actions">
 <button type="button" id="copy">
 <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
 <rect x="7" y="6" width="11" height="12" rx="2"/><path d="M4 14a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2-2"/>
 </svg>复制这段话</button>
-<span id="status" role="status">粘贴到桌面 AI 的聊天框里发送，无需输入命令。</span>
+<span id="status" role="status">粘贴到桌面 AI 的聊天框里，点发送。</span>
 </div>
-<p id="next"><b id="check">第一天，先打开初稿看看。</b> <span id="tip">确认周五晚 7 点、地点待定。再点「② 改时间」，把第二段话发到同一聊天。</span></p>
+<p id="next"><b id="check">不用事先想好答案。</b> <span id="tip">等助理来问，回一句就行。没头绪就说「给我两个例子，我选一个」。</span></p>
 <noscript>
-<p>请手动选中上文复制。改到周六时，请 AI 另存新版。第二天在同一文件夹新开聊天，先请它找到最新稿再报时间和地点。</p>
-<p>只用网页时，把活动要求贴给 AI 试写，自己把稿件、改动和待办存入备忘录，下次贴回新聊天。</p>
+<p>请手动选中上面的话，复制到桌面 AI。</p>
+<p>用网页聊天时，可以直接发「先问我一个容易回答的问题，帮我找出今天想做的一件小事。只根据我说的话来帮我。」把结果和下一步一起存进备忘录。</p>
 </noscript>
 </section>
 <footer>
-<p><b>资料范围</b>　本页离线可用，不读其他文件，不调用 API，也没有后台自动同步。AI 服务可能处理它看到的文件名和内容，请先用虚构或脱敏资料。</p>
-<p id="notes"><b>查看笔记</b>　Obsidian 可选。用它打开内层「我的知识库」，从「从这里开始.md」读起。</p>
+<details id="notes">
+<summary>拿到压缩包，或找不到文件夹？</summary>
+<p>把 ZIP 完整解压到本机，避开云盘和旧知识库。登录桌面 AI，用「打开文件夹」选外层「我的助理」。如果 AI 不能读写文件或运行 Python 3.10+，请切到「网页聊天」。</p>
+<p>想用 Obsidian 看笔记时，打开内层「我的知识库」，从「从这里开始.md」读起。</p>
+</details>
+<p id="webNotes" hidden>网页聊天看不到本机工作区。把最新稿和下一步一起存进备忘录，下次新开聊天时，先贴回这两样。</p>
+<p>本页离线可用，不读取其他文件，也不会自动发送或同步。发给 AI 的文件名和内容可能由其服务处理，练习时请用虚构或脱敏资料。</p>
 </footer>
 </main>
 <script>
@@ -139,11 +148,14 @@ const scenes = document.querySelectorAll('nav button');
 const stages = document.querySelectorAll('.stages button');
 const promptText = byId('prompt');
 const statusText = byId('status');
-const desktopPrefix = byId('prefix').textContent;
+const desktopPrefix = '请先读 AGENTS.md 和 .tools/FIRST_RUN.md，核对 Python 3.10+，接续已有的「我的助理」，不要重新建库。默认不读工作区外的资料。';
 const webPrefix = '只根据我在聊天里提供的文字帮我，不访问电脑。';
 const desktopHint = statusText.textContent;
-const webHint = '粘贴到网页聊天框，回复后自己保存交接。';
+const webHint = '粘贴到网页聊天框里，点发送。';
 const titles = {
+  guide: '先和你的助理聊两句',
+  need: '说说你想做的事',
+  materials: '先聊聊资料能帮你做什么',
   invite: '从一条读书邀请开始',
   day: '今天只有 20 分钟，先做什么？',
   week: '过去七天，哪件事值得再做？',
@@ -153,9 +165,26 @@ const titles = {
 };
 // 每组依次为要复制的话、核对提示和下一步。练习答案留在提示区。
 const examples = {
+  guide: [
+    [byId('task').textContent, byId('check').textContent, byId('tip').textContent],
+    ['请带我开始，只根据我说的话，一次问我一个容易回答的问题，帮我找出今天想做的一件小事。',
+     '不用事先想好答案。', '等助理来问，回一句就行。没头绪就说「给我两个例子，我选一个」。']
+  ],
+  need: [
+    ['请按 .tools/FIRST_TASK.md 带我做一件已经想好的事，先听我说，缺什么一次只问一件，信息够了就给我看初稿。',
+     '等助理问你想做什么。', '比如「我想给朋友写条消息，约他周末出来散步」。有不合适的地方，直接告诉它怎么改。'],
+    ['我有件想做的事，请先听我说，只根据我讲的内容帮我，缺什么一次只问一件，信息够了就给我看初稿。',
+     '等助理问你想做什么。', '比如「我想给朋友写条消息，约他周末出来散步」。有不合适的地方，直接告诉它怎么改。']
+  ],
+  materials: [
+    ['请按 .tools/FIRST_TASK.md 先问我想用资料做什么，只在我确认的范围内预览文件清单，等我另行确认具体文件后才读正文，保留原件。',
+     '先说资料是什么、想拿来做什么。', '比如「我有几条读书笔记，想挑一段讲给朋友听」。看到清单再决定读哪份，也可以只口述。'],
+    ['我手上有些资料，请先问我想拿它做什么，只根据我口述的内容帮我，一次问一件事，不要让我上传文件。',
+     '只讲你愿意分享的部分。', '比如「我有几条读书笔记，想挑一段讲给朋友听」。涉及隐私的地方可以用化名。']
+  ],
   invite: [
     [
-      [byId('task').textContent, byId('check').textContent, byId('tip').textContent],
+      ['用虚构的「读书分享会」试写一条给朋友的邀请，周五晚 7 点，地点待定。请把草稿保存在工作区，重开核对后告诉我文件位置，不要发送。', '第一天，先打开初稿看看。', '确认周五晚 7 点、地点待定。再点「② 改时间」，把第二段话发到同一聊天。'],
       ['请为虚构的「读书分享会」写一条给朋友的邀请，周五晚 7 点，地点待定。末尾附一小段交接，写明活动名、时间、待定项和下一步，供我手动保存。不要发送。',
        '第一天，把初稿和交接复制到备忘录。', '点「② 改时间」，在同一聊天里继续。']
     ],
@@ -204,7 +233,7 @@ const examples = {
   ]
 };
 let mode = 0;
-let scene = 'invite';
+let scene = 'guide';
 let stage = 0;
 let revision = 0;
 function selected(group, active) {
@@ -213,11 +242,12 @@ function selected(group, active) {
 function render() {
   revision++;
   byId('desktop').hidden = byId('notes').hidden = mode === 1;
-  byId('web').hidden = mode === 0;
+  byId('web').hidden = byId('webNotes').hidden = mode === 0;
   document.querySelector('h1').textContent = titles[scene];
   document.querySelector('.stages').hidden = scene !== 'invite';
-  byId('destination').textContent = mode ? '选一件事，复制到网页聊天' : '选一件事，复制给桌面 AI';
-  byId('prefix').textContent = mode ? webPrefix : desktopPrefix;
+  const guided = document.querySelector('.starts [aria-pressed="true"]') !== null;
+  byId('destination').textContent = (guided ? '把这句话发给' : '把这段话发给') + (mode ? '网页聊天' : '桌面 AI');
+  byId('prefix').textContent = guided ? '' : (mode ? webPrefix : desktopPrefix);
   const pair = scene === 'invite' ? examples.invite[stage] : examples[scene];
   const [task, label, tip] = pair[mode];
   byId('task').textContent = task;
@@ -235,6 +265,7 @@ modes.forEach((button, index) => button.addEventListener('click', () => {
 scenes.forEach(button => button.addEventListener('click', () => {
   scene = button.dataset.scene;
   selected(scenes, button);
+  if (button.closest('.starts')) byId('more').open = false;
   render();
 }));
 stages.forEach((button, index) => button.addEventListener('click', () => {

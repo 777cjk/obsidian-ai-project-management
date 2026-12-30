@@ -55,7 +55,14 @@ class StartTests(unittest.TestCase):
         self.assertEqual(reply["sample_check"], "not_run" if check else "passed")
         self.assertEqual(Path(reply["workspace"]), target)
         self.assertEqual(Path(reply["start"]), target / "开始使用.html")
-        if not check:
+        if check:
+            self.assertIsNone(reply["first_task"])
+        else:
+            guide = reply["first_task"]
+            self.assertEqual(guide["guide"], ".tools/FIRST_TASK.md")
+            self.assertTrue((target / guide["guide"]).is_file())
+            self.assertEqual(guide["when_unspecified"]["mode"],
+                             "role" if state == "created" else "return")
             self.assertEqual(Path(reply["homepage"]), target / "我的知识库/从这里开始.md")
 
     def snapshot(self):

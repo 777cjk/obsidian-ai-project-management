@@ -57,7 +57,7 @@ if (-not $SkipVerify) {
 # Only ship the skill's public files, never copy an entire local checkout.
 $Files = @("SKILL.md")
 foreach ($name in @("AGENTS.md", "START.md", "README.md", "DEPLOYMENT.md", "WINDOWS_SETUP_PROMPT.md",
-                    "FIRST_RUN.md", "RELEASE.md", "THIRD_PARTY.md", "LICENSE", "VERSION", "setup-windows.cmd")) {
+                    "FIRST_RUN.md", "FIRST_TASK.md", "RELEASE.md", "THIRD_PARTY.md", "LICENSE", "VERSION", "setup-windows.cmd")) {
     if (Test-Path -LiteralPath (Join-Path $Root $name) -PathType Leaf) { $Files += $name }
 }
 foreach ($dir in @("agents", "assets", "references", "scripts", "examples", "tests", "changes")) {

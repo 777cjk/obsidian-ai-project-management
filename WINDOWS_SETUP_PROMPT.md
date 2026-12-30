@@ -12,4 +12,4 @@
 
 若用户明确要求验证传统 Windows 入口或单独安装技能，才使用 [Windows 专项说明](DEPLOYMENT.md#windows-powershell)。提前确认目标路径和宿主，不重复建库，不自动替换旧技能。
 
-成功后从返回的工作区读取 `AGENTS.md`、`.tools\FIRST_RUN.md`，只打开本次任务获准内容。已有任务就做出第一稿并在新进程里找回，未提供任务时只问想先做哪件事。Obsidian 可选。
+成功后从返回的工作区读取 `AGENTS.md`、`.tools\FIRST_RUN.md`，只打开本次任务获准内容。已有任务就做出第一稿并在新进程里找回，未提供任务时，按 `.tools\FIRST_TASK.md` 从最近在忙的事开始，一次只问一件。Obsidian 可选。
