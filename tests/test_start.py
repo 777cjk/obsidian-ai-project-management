@@ -209,6 +209,86 @@ sys.addaudithook(observe)
         self.start("created", self.custom)
         (self.custom / ".writing").mkdir()
         self.rejected(self.custom)
+        self.cli(self.custom / ".tools/assistant.py", "--workspace", self.custom, "init", fail=True)
+        self.assertTrue((self.custom / ".writing").is_dir())
+
+    def test_interrupted_writer_releases_lock_without_directory_cleanup(self):
+        self.start("created", self.custom)
+        tools = self.custom / ".tools"
+        marker = self.custom / ".assistant-home"
+        original = marker.read_bytes()
+        holder = """
+import sys
+from pathlib import Path
+import assistant
+with assistant.writer_lock(Path(sys.argv[1])):
+    print("ready", flush=True)
+    sys.stdin.readline()
+"""
+        with subprocess.Popen([sys.executable, "-B", "-c", holder, str(self.custom)],
+                              cwd=tools, env=self.env, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            try:
+                self.assertEqual(process.stdout.readline().strip(), b"ready")
+                self.rejected(self.custom)
+                args = (tools / "assistant.py", "--workspace", self.custom)
+                self.cli(*args, "resume", "--project", "只读")
+                blocked = self.cli(*args, "init", fail=True)
+                self.assertIn("另一次写入", blocked["error"])
+            finally:
+                process.kill()
+        self.cli(*args, "init")
+        self.start("reused", self.custom, check=True)
+        self.assertFalse((self.custom / ".writing").exists())
+        self.assertEqual(marker.read_bytes(), original)
+
+    def test_permission_denied_keeps_destination_and_retry_uses_it(self):
+        self.custom.mkdir()
+        hook = self.cwd / "sitecustomize.py"
+        hook.write_text("""
+import sys
+def deny(event, args):
+    if event == "tempfile.mkdtemp" and ".assistant-new-" in str(args[0]):
+        raise PermissionError("denied")
+sys.addaudithook(deny)
+""", encoding="utf-8")
+        self.env["PYTHONPATH"] = str(self.cwd)
+        blocked = self.cli(START, "--workspace", self.custom, fail=True)
+        self.assertEqual(blocked["code"], "access_denied")
+        self.assertFalse(self.default.exists())
+        self.assertEqual(list(self.custom.iterdir()), [])
+        self.env["PYTHONPATH"] = ""
+        self.start("created", self.custom)
+
+    def test_only_selected_empty_folder_needs_to_be_writable(self):
+        self.custom.mkdir()
+        (self.cwd / "sitecustomize.py").write_text("""
+import os, sys
+def enforce_scope(event, args):
+    if event == "tempfile.mkdtemp" and ".assistant-new-" in str(args[0]):
+        if not os.path.samefile(os.path.dirname(args[0]), os.environ["SELECTED"]):
+            raise PermissionError("outside selected folder")
+sys.addaudithook(enforce_scope)
+""", encoding="utf-8")
+        self.env.update(PYTHONPATH=str(self.cwd), SELECTED=str(self.custom))
+        self.start("created", self.custom)
+        self.start("reused", self.custom)
+        self.assertFalse(list(self.custom.glob(".assistant-new-*")))
+
+    def test_blocked_staging_cleanup_does_not_hide_verified_setup(self):
+        self.custom.mkdir()
+        (self.cwd / "sitecustomize.py").write_text("""
+import sys
+def deny_cleanup(event, args):
+    if event == "os.rmdir" and ".assistant-new-" in str(args[0]):
+        raise PermissionError(1, "no rmdir", str(args[0]))
+sys.addaudithook(deny_cleanup)
+""", encoding="utf-8")
+        self.env["PYTHONPATH"] = str(self.cwd)
+        reply = self.cli(START, "--workspace", self.custom)
+        self.assertEqual(reply["state"], "created")
+        self.assertTrue(reply["staging_cleanup_pending"])
+        self.start("reused", self.custom, check=True)
 
     def test_links_are_rejected_even_if_the_tool_bytes_match(self):
         self.start("created", self.custom)

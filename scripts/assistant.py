@@ -4,12 +4,15 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
+import os
 import re
 import sys
 import tempfile
 import urllib.parse
 from collections import defaultdict, deque
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -111,7 +114,10 @@ def workspace(args):
         if base.exists() and any(base.iterdir()):
             raise ValueError("已有文件，改用一个空白目录，保留旧库")
         loop.ensure_private_dir(base)
-        put(flag, IDENTITY)
+        # Never replace the inode another process may already have locked.
+        fd = os.open(flag, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(IDENTITY.encode("utf-8"))
     if flag.read_text(encoding="utf-8") != IDENTITY:
         raise ValueError("工作区标记不匹配")
     vault = local(base, VAULT)
@@ -127,6 +133,29 @@ def workspace(args):
     ):
         local(stage, part)
     return base, vault, stage
+
+
+@contextmanager
+def writer_lock(base):
+    """Release on process exit, even when the host forbids deleting directories."""
+    if local(base, ".writing").exists():
+        raise ValueError("检测到旧版写入标记。请先只读核对进度，不要删除标记或重复保存。")
+    with local(base, MARK).open("rb") as marker:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                # Windows locks also affect reads. Lock one byte beyond the
+                # entire marker and its read buffer without extending the file.
+                marker.seek(1 << 20)
+                msvcrt.locking(marker.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(marker, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno in (errno.EAGAIN, errno.EACCES, errno.EDEADLK):
+                raise ValueError("另一次写入尚未结束。请等它结束后重新核对进度。") from exc
+            raise
+        yield
 
 
 def return_prompt(base, project=None):
@@ -172,7 +201,7 @@ def upgrade(args, base, vault, stage):
     }
     tools = local(base, ".tools")
     old = read_note(local(tools, "VERSION")).strip()
-    target = "0.12.0-rc9"
+    target = "0.12.0-rc10"
     if old in ("0.7.0", "0.7.1", "0.8.0", "0.8.1", "0.8.2", "0.9.0"):
         expected = {
             "assistant.py": "5e6addc1f5f55d879e37874c37a800cfcce7cfd0e0dc330cfbec4a34d912bb54",
@@ -224,12 +253,12 @@ def upgrade(args, base, vault, stage):
                 "FIRST_RUN.md": "df4c9a5f7cf4ab400c450dd26098d4dd29c4fc30f62c80616b5c0a282fa5add2",
                 "VERSION": "9d8c94f1ad3ea96b1e2ac4914fda4cb93c76b4a3e0d8cc6dd8976d6c0b227d15",
             })
-    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7", "0.12.0-rc8"):
+    elif old in ("0.10.0", "0.11.0", "0.12.0-rc1", "0.12.0-rc2", "0.12.0-rc3", "0.12.0-rc4", "0.12.0-rc5", "0.12.0-rc6", "0.12.0-rc7", "0.12.0-rc8", "0.12.0-rc9"):
         # Three distinct embedded bundles shipped with the same VERSION.
         # Match the complete LF-normalized set, never a mix of individual builds.
         versions = {"0.12.0-rc1": RC1_FILES, "0.12.0-rc2": RC2_FILES, "0.12.0-rc3": RC2_FILES,
                     "0.12.0-rc4": RC4_FILES, "0.12.0-rc5": RC5_FILES, "0.12.0-rc6": RC6_FILES,
-                    "0.12.0-rc7": RC6_FILES, "0.12.0-rc8": RC6_FILES}
+                    "0.12.0-rc7": RC6_FILES, "0.12.0-rc8": RC6_FILES, "0.12.0-rc9": RC6_FILES}
         expected = {name: loop.digest_bytes(local(tools, name).read_bytes().replace(b"\r\n", b"\n"))
                     for name in versions.get(old, OLD_TOOL_FILES)}
         known = {
@@ -257,10 +286,12 @@ def upgrade(args, base, vault, stage):
             known = {"8f07a18af9c13d78d7a6358b1246aad8dd5e8b088cd2a6631796389fdf7bef08"}
         elif old == "0.12.0-rc8":
             known = {"1f0eaf818da620bdcd4f786c7d1bc3b73b53b353df32c1f9b8f84008dd9f497f"}
+        elif old == "0.12.0-rc9":
+            known = {"e60f24f57f45b304fc1ad60fd170c6a3a3d74def75cfdf3ddbc147f9b83e182a"}
         if continuity.fingerprint(expected) not in known:
             raise ValueError(f"工具不是已核对的原版 {old}，已保留原件")
     elif old != "0.6.0":
-        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6、0.12.0-rc7 或 0.12.0-rc8，请核对工作区版本")
+        raise ValueError("仅支持原版 0.6.0、0.7.0、0.7.1、0.8.0、0.8.1、0.8.2、0.9.0、0.10.0、0.11.0、0.12.0-rc1、0.12.0-rc2、0.12.0-rc3、0.12.0-rc4、0.12.0-rc5、0.12.0-rc6、0.12.0-rc7、0.12.0-rc8 或 0.12.0-rc9，请核对工作区版本")
     backup = local(base, ".tools-before-" + target)
     if not tools.is_dir() or not vault.is_dir() or not stage.is_dir() or backup.exists():
         raise ValueError("请检查旧版工作区和已有备份，不重复操作")
@@ -1744,12 +1775,7 @@ def main():
         context = resume(reader, vault, stage, library=scoped)
         result = creative_recall.recall(args, scoped, stage, local, status, context)
     else:
-        lock = local(base, ".writing")
-        try:
-            lock.mkdir()
-        except FileExistsError:
-            raise ValueError("另一次写入尚未结束。如曾中断，确认没有活动写入后再移走空锁目录")
-        try:
+        with writer_lock(base):
             result = (
                 initialize(base, vault, stage)
                 if args.command == "init"
@@ -1763,8 +1789,6 @@ def main():
                     args, base, vault, stage
                 )
             )
-        finally:
-            lock.rmdir()
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if result.get("record") == "unverified":
         sys.exit(2)
@@ -1778,6 +1802,10 @@ if __name__ == "__main__":
     except SaveRejected as error:
         print(json.dumps({"error": str(error), "code": error.code, "record": "rejected",
                           "readback": False}, ensure_ascii=False))
+        sys.exit(2)
+    except PermissionError:
+        print(json.dumps({"code": "access_denied", "readback": False,
+                          "error": "访问受限。先保留原稿，获准后回读核对，勿重复写入。"}, ensure_ascii=False))
         sys.exit(2)
     except (ValueError, OSError, KeyError, TypeError) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False))

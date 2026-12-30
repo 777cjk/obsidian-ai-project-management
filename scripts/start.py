@@ -16,7 +16,7 @@ if sys.version_info < (3, 10):
 import assistant as app
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.12.0-rc9"
+VERSION = "0.12.0-rc10"
 
 
 def run(script, work, *arguments):
@@ -30,6 +30,8 @@ def run(script, work, *arguments):
         reply = json.loads(result.stdout)
     except ValueError:
         raise ValueError("内置工具未正常返回，请核对源码是否齐全和 Python 版本。") from None
+    if isinstance(reply, dict) and reply.get("code") == "access_denied":
+        raise PermissionError(reply["error"])
     if result.returncode or not isinstance(reply, dict):
         raise ValueError("初始化或回读未完成，请保留原件，核对目录、权限和版本。")
     return reply
@@ -40,6 +42,8 @@ def source_files():
     for name in app.TOOL_FILES:
         path = app.tool_source(name)
         if not path.is_file() or not path.stat().st_size:
+            if not name.isascii():
+                raise ValueError("中文模板缺失或为空。先核对解压文件名，macOS 可用 ditto -x -k 将原 ZIP 解到新临时目录。")
             raise ValueError("源码不全，请重新获取同一提交的完整目录。")
         files[name] = path.read_bytes().replace(b"\r\n", b"\n")
     if (files["VERSION"].decode().strip() != VERSION
@@ -83,8 +87,11 @@ def existing(work, files):
         raise ValueError("同名位置已有其他文件，未改动。请确认原工作区或另选空目录。")
     # Non-init mode shares the normal marker and protected subpath checks.
     app.workspace(argparse.Namespace(workspace=work, command="resume"))
-    if app.local(work, ".writing").exists():
-        raise ValueError("检测到未结束的写入，等当前操作结束后再试。")
+    with app.writer_lock(work):
+        return verify_existing(work, files)
+
+
+def verify_existing(work, files):
     tools = app.local(work, ".tools")
     version = app.local(tools, "VERSION")
     if not version.is_file() or version.read_text(encoding="utf-8").strip() != VERSION:
@@ -137,22 +144,28 @@ def prepare(args):
     work = destination(args.workspace)
     files = source_files()
     known = existing(work, files)
+    cleanup_pending = False
     state = "reused" if known else "would_create"
     if not args.check:
         with tempfile.TemporaryDirectory(prefix="assistant-check-") as temp:
             exercise(Path(temp).resolve() / "sample", files)
         if not known:
-            # Build a fresh workspace next to its destination. No source checkout is needed afterwards.
-            with tempfile.TemporaryDirectory(dir=work.parent, prefix=".assistant-new-") as temp:
+            # A folder picker can grant only the chosen empty directory.
+            # Stage inside it without requesting write access to its parent.
+            use_empty = work.exists()
+            if use_empty and existing(work, files):
+                raise ValueError("目标已经改变，请重新检查。")
+            staging_parent = work if use_empty else work.parent
+            with tempfile.TemporaryDirectory(dir=staging_parent, prefix=".assistant-new-",
+                                             ignore_cleanup_errors=True) as temp:
                 new = Path(temp).resolve() / "ready"
                 run(ROOT / "scripts/assistant.py", new, "init")
                 if not existing(new, files):
                     raise ValueError("新工作区未能回读，请核对文件权限。")
                 if run(new / ".tools/assistant.py", new, "day")["registered"] != 0:
                     raise ValueError("新工作区应为空。")
-                if work.exists():
-                    # Preserve a pre-existing empty directory and its permissions.
-                    if existing(work, files):
+                if use_empty:
+                    if any(entry != Path(temp) for entry in work.iterdir()):
                         raise ValueError("目标已经改变，请重新检查。")
                     for item in new.iterdir():
                         dest = app.local(work, item.name)
@@ -160,12 +173,18 @@ def prepare(args):
                             raise ValueError("检测到同时写入，请先核对目录。")
                         item.rename(dest)
                 else:
+                    if work.exists():
+                        raise ValueError("目标已经改变，请重新检查。")
                     new.rename(work)
+            # Cleanup is independent of delivery. Always verify the actual
+            # target before reporting success, even if rmdir was denied.
+            cleanup_pending = Path(temp).exists()
             if not existing(work, files):
                 raise ValueError("未找到刚创建的工作区，请先核对位置。")
             state = "created"
     homepage = app.local(work, app.VAULT + "/" + app.HOME)
     return dict(state=state, version=VERSION, workspace=str(work),
+                staging_cleanup_pending=cleanup_pending,
                 start=str(homepage),
                 homepage=str(homepage), assistant=str(work / ".tools/assistant.py"),
                 frameworks=list(app.FRAMEWORKS), check_only=args.check,
@@ -183,6 +202,11 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true", help="仅检查目标，不生成任何文件")
     try:
         result = prepare(parser.parse_args())
+    except PermissionError:
+        print(json.dumps({"state": "blocked", "code": "access_denied",
+                          "error": "这一步没有访问权限。先核对原位置和本次操作，获准后在原位置复查，不要另建。"},
+                         ensure_ascii=False))
+        sys.exit(2)
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.TimeoutExpired) as exc:
         print(json.dumps({"state": "blocked", "error": str(exc)}, ensure_ascii=False))
         sys.exit(2)
